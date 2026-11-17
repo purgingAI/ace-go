@@ -1,0 +1,537 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ACE · Merger</title>
+<style>
+:root{
+  --bg:#06050c; --ink:#e7ddff; --dim:#8d84a8; --faint:#5d5776;
+  --v:#c084fc; --v2:#8b5cf6; --gr:#6ee7a8; --rd:#fb7185; --am:#fbbf24; --cy:#67e8f9;
+  --line:rgba(168,85,247,.16); --panel:rgba(24,18,40,.62);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding:0 0 80px;
+  background:
+    radial-gradient(900px 500px at 12% -8%, rgba(139,92,246,.20), transparent 60%),
+    radial-gradient(700px 420px at 92% 4%, rgba(103,232,249,.10), transparent 60%),
+    var(--bg);
+  background-attachment:fixed}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+
+/* ── masthead ─────────────────────────────────────────── */
+header{padding:30px 0 22px}
+.brand{display:flex;align-items:baseline;gap:13px;flex-wrap:wrap}
+.brand h1{font-size:23px;margin:0;font-weight:640;letter-spacing:-.4px;
+  background:linear-gradient(92deg,#fff 10%,var(--v) 55%,var(--cy));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .tag{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--v2);
+  border:1px solid var(--line);border-radius:999px;padding:3px 11px}
+.lede{color:var(--dim);margin:10px 0 0;max-width:80ch;font-size:13.5px}
+
+/* ── flow rail ────────────────────────────────────────── */
+.rail{display:flex;gap:10px;margin:24px 0 8px;flex-wrap:wrap}
+.step{flex:1 1 150px;min-width:140px;border:1px solid var(--line);border-radius:12px;
+  padding:11px 13px;background:var(--panel);position:relative;overflow:hidden;
+  transition:border-color .25s,background .25s}
+.step .n{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
+.step .t{font-size:13.5px;margin-top:3px;color:var(--dim)}
+.step.on{border-color:rgba(192,132,252,.55);background:rgba(139,92,246,.14)}
+.step.on .t{color:var(--ink)}
+.step.done .t{color:var(--gr)}
+.step.done .n::after{content:" ✓";color:var(--gr)}
+
+/* ── cards ────────────────────────────────────────────── */
+.card{background:linear-gradient(165deg,var(--panel),rgba(10,8,18,.9));
+  border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:16px 0;
+  box-shadow:0 18px 44px -28px rgba(139,92,246,.55)}
+.card h2{font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--v2);
+  margin:0 0 15px;font-weight:650;display:flex;align-items:center;gap:9px}
+.card h2::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* ── form ─────────────────────────────────────────────── */
+label{display:block;font-size:10px;letter-spacing:.17em;text-transform:uppercase;
+  color:var(--faint);margin:0 0 6px}
+select,input,textarea{width:100%;background:rgba(0,0,0,.42);color:var(--ink);
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;
+  transition:border-color .2s}
+select:focus,input:focus,textarea:focus{outline:none;border-color:rgba(192,132,252,.6)}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+  line-height:1.5;min-height:300px;resize:vertical}
+.grid{display:grid;grid-template-columns:1.1fr 1.5fr 1.1fr auto;gap:14px;align-items:end}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.arrow{align-self:center;color:var(--v);font-size:19px;padding-bottom:9px;text-align:center}
+
+button{background:linear-gradient(180deg,rgba(168,85,247,.24),rgba(139,92,246,.14));
+  color:var(--ink);border:1px solid rgba(192,132,252,.34);border-radius:10px;
+  padding:10px 18px;font:inherit;font-weight:520;cursor:pointer;white-space:nowrap;
+  transition:transform .12s,box-shadow .2s,background .2s}
+button:hover:not(:disabled){background:rgba(168,85,247,.34);
+  box-shadow:0 8px 22px -12px rgba(192,132,252,.9);transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0)}
+button:disabled{opacity:.34;cursor:not-allowed}
+button.go{background:linear-gradient(180deg,rgba(110,231,168,.22),rgba(110,231,168,.1));
+  border-color:rgba(110,231,168,.36)}
+button.go:hover:not(:disabled){background:rgba(110,231,168,.3);
+  box-shadow:0 8px 22px -12px rgba(110,231,168,.9)}
+button.ghost{background:transparent;border-color:var(--line);color:var(--dim)}
+button.sm{padding:6px 13px;font-size:12.5px}
+
+/* ── branch search ───────────────────────────────────── */
+.combo{position:relative}
+.combo input{padding-right:30px}
+.combo .clr{position:absolute;right:9px;top:50%;transform:translateY(-50%);
+  color:var(--faint);cursor:pointer;font-size:15px;line-height:1;user-select:none}
+.combo .clr:hover{color:var(--ink)}
+.pop{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 5px);max-height:330px;
+  overflow:auto;background:#120f1e;border:1px solid rgba(192,132,252,.38);border-radius:12px;
+  box-shadow:0 22px 50px -18px rgba(0,0,0,.92)}
+.opt{padding:9px 13px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05)}
+.opt:last-child{border-bottom:0}
+.opt:hover,.opt.sel{background:rgba(168,85,247,.2)}
+.opt .bn{font:12.5px ui-monospace,Menlo,monospace;color:var(--ink);word-break:break-all}
+.opt .bm{font-size:11.5px;color:var(--faint);margin-top:2px}
+.opt mark{background:rgba(192,132,252,.34);color:#fff;border-radius:3px;padding:0 1px}
+.pop .none{padding:13px;color:var(--faint);font-size:12.5px}
+.cnt{font-size:10px;color:var(--faint);margin-top:5px}
+
+/* ── stats ────────────────────────────────────────────── */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:11px;margin-bottom:16px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(0,0,0,.26)}
+.stat .v{font-size:25px;font-weight:620;letter-spacing:-.6px;line-height:1.15}
+.stat .k{font-size:9.5px;letter-spacing:.19em;text-transform:uppercase;color:var(--faint);margin-top:2px}
+.stat.g .v{color:var(--gr)} .stat.r .v{color:var(--rd)}
+.stat.a .v{color:var(--am)} .stat.c .v{color:var(--cy)}
+
+/* ── tables ───────────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:9.5px;letter-spacing:.17em;text-transform:uppercase;
+  color:var(--faint);font-weight:620;padding:0 12px 9px 0}
+td{padding:9px 12px 9px 0;border-top:1px solid rgba(255,255,255,.055);vertical-align:top}
+tr:hover td{background:rgba(168,85,247,.045)}
+code{background:rgba(168,85,247,.15);padding:2px 7px;border-radius:6px;
+  font:12px ui-monospace,Menlo,monospace;color:var(--v)}
+.path{font:12.5px ui-monospace,Menlo,monospace;color:var(--ink);word-break:break-all}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:10.5px;
+  font-weight:560;letter-spacing:.04em}
+.present{background:rgba(110,231,168,.14);color:var(--gr)}
+.absent{background:rgba(251,113,133,.14);color:var(--rd)}
+.diverged{background:rgba(251,191,36,.14);color:var(--am)}
+.accepted{background:rgba(110,231,168,.14);color:var(--gr)}
+.risk-low{background:rgba(110,231,168,.14);color:var(--gr)}
+.risk-medium{background:rgba(251,191,36,.14);color:var(--am)}
+.risk-high{background:rgba(251,113,133,.16);color:var(--rd)}
+
+/* ── conflicts ────────────────────────────────────────── */
+.conf{border:1px solid var(--line);border-radius:13px;margin-bottom:15px;overflow:hidden;
+  background:rgba(0,0,0,.24)}
+.conf-h{display:flex;align-items:center;gap:11px;padding:13px 16px;
+  background:rgba(168,85,247,.07);flex-wrap:wrap}
+.conf-b{padding:15px 16px}
+.rat{font-size:13px;background:rgba(139,92,246,.1);border-left:2px solid var(--v);
+  padding:11px 14px;border-radius:0 9px 9px 0;margin-bottom:12px;white-space:pre-wrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.acts{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap}
+
+/* ── misc ─────────────────────────────────────────────── */
+.log{font:12px/1.65 ui-monospace,Menlo,monospace;color:var(--dim);
+  max-height:230px;overflow:auto;white-space:pre-wrap;
+  background:rgba(0,0,0,.3);border-radius:10px;padding:13px 15px}
+.err{color:var(--rd);font-size:13px;margin-top:11px;padding:10px 13px;
+  background:rgba(251,113,133,.09);border-radius:9px;border:1px solid rgba(251,113,133,.24)}
+.hint{font-size:12px;color:var(--faint);margin-top:9px}
+.muted{color:var(--dim)}
+.empty{color:var(--faint);font-size:13px;padding:14px 0}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid rgba(192,132,252,.28);
+  border-top-color:var(--v);border-radius:50%;animation:sp .7s linear infinite;
+  vertical-align:-1px;margin-right:7px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.banner{display:flex;align-items:center;gap:11px;padding:13px 16px;border-radius:11px;
+  background:rgba(110,231,168,.1);border:1px solid rgba(110,231,168,.26);
+  color:var(--gr);font-size:13.5px;margin-bottom:14px}
+.banner a{color:var(--gr);font-weight:600}
+[hidden]{display:none!important}
+</style>
+
+<div class=wrap>
+<header>
+  <div class=brand>
+    <h1>Merger</h1>
+    <span class=tag>ACE 2.0</span>
+  </div>
+  <p class=lede>Port a feature between regional forks. Takes only the commits the feature
+     itself introduced — not the mainline merges the branch picked up along the way —
+     replays them onto the other region, and reconciles each conflict against what that
+     region built in the meantime.</p>
+
+  <div class=rail>
+    <div class=step id=s1><div class=n>01</div><div class=t>Choose the feature</div></div>
+    <div class=step id=s2><div class=n>02</div><div class=t>Isolate its commits</div></div>
+    <div class=step id=s3><div class=n>03</div><div class=t>Replay &amp; reconcile</div></div>
+    <div class=step id=s4><div class=n>04</div><div class=t>Verify &amp; raise MR</div></div>
+  </div>
+</header>
+
+<div class=card>
+  <h2>source &amp; target</h2>
+  <div class=grid>
+    <div><label>from</label><select id=from></select></div>
+    <div class=combo>
+      <label>feature branch <span class=muted style="text-transform:none;letter-spacing:0">— type to search</span></label>
+      <input id=branchInput autocomplete=off spellcheck=false placeholder="name, ticket, author or commit subject…">
+      <span class=clr id=branchClear hidden>×</span>
+      <div class=pop id=branchPop hidden></div>
+      <div class=cnt id=branchCount></div>
+    </div>
+    <div><label>into</label><select id=to></select></div>
+    <div><button id=analyze class=go>Analyse →</button></div>
+  </div>
+  <div class=hint>Mainline is read from <code>origin</code>, not your local copy — a stale
+    local branch would make someone else's work look like part of your feature.</div>
+  <div class=err id=err hidden></div>
+</div>
+
+<div class=card id=planCard hidden>
+  <h2>the feature</h2>
+  <div class=stats id=stats></div>
+  <div id=commits></div>
+  <div style="height:20px"></div>
+  <h2>files it touches</h2>
+  <div id=files></div>
+  <div style="height:18px"></div>
+  <div class=grid style="grid-template-columns:1fr 1fr auto">
+    <div>
+      <label>build on top of</label>
+      <input id=base list=baseList placeholder="env/uat — the target's mainline">
+      <datalist id=baseList></datalist>
+      <div class=hint id=baseHint>blank = a fresh cut from the target's mainline</div>
+    </div>
+    <div><label>branch to write in the target</label><input id=onto placeholder="port/..."></div>
+    <div style="align-self:end"><button id=apply class=go>Replay onto target →</button></div>
+  </div>
+</div>
+
+<div class=card id=conflictCard hidden>
+  <h2>conflicts to reconcile</h2>
+  <div id=conflicts></div>
+</div>
+
+<div class=card id=finishCard hidden>
+  <div id=doneBanner hidden class=banner></div>
+  <h2>verify &amp; raise</h2>
+  <div class=acts>
+    <button id=verify>Compile touched modules</button>
+    <button id=push class=go disabled>Push &amp; open merge request</button>
+    <span class=muted id=finishState style="align-self:center;font-size:13px"></span>
+  </div>
+  <div style="height:12px"></div>
+  <pre class=log id=verifyOut hidden></pre>
+</div>
+
+<div class=card>
+  <h2>activity</h2>
+  <div class=log id=log>Nothing yet — choose a feature branch and hit Analyse.</div>
+  <div class=acts><button id=discard class=ghost>Discard session &amp; worktree</button></div>
+</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let S = null, repos = [];
+
+const api = async (path, body) => {
+  const r = await fetch(path, body
+    ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}
+    : {});
+  const j = await r.json().catch(() => ({error:'unreadable response'}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+};
+const esc = s => (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fail = e => { const el=$('#err'); el.textContent = e.message || String(e); el.hidden = false; };
+const clearErr = () => { $('#err').hidden = true; };
+
+async function loadRepos(){
+  repos = await api('/ace/merger/repos');
+  const opts = repos.map(r =>
+    `<option value="${r.key}"${r.present?'':' disabled'}>${esc(r.name)}${r.present?'':' — not on this machine'}</option>`).join('');
+  $('#from').innerHTML = opts; $('#to').innerHTML = opts;
+  if (repos.length > 1) $('#to').selectedIndex = 1;
+  fillBranches();
+  fillBaseBranches();
+}
+// Branch picker. A couple of hundred refs is too many for a dropdown, and the
+// name alone is often not what someone remembers — so this searches the date,
+// author and last commit subject too.
+let branches = [], branchSel = -1;
+
+function fillBranches(){
+  const r = repos.find(x => x.key === $('#from').value);
+  branches = r?.branches || [];
+  $('#branchInput').value = '';
+  $('#branchCount').textContent = branches.length
+    ? branches.length + ' branches — most recently committed first'
+    : 'no branches found';
+  hidePop();
+}
+$('#from').onchange = fillBranches;
+$('#to').onchange = fillBaseBranches;
+
+// The existing branches of the target repo, offered as a base to build on.
+function fillBaseBranches(){
+  const r = repos.find(x => x.key === $('#to').value);
+  const bs = (r?.branches || []).map(b => b.name.replace(/^origin\//,''));
+  const seen = new Set(), list = $('#baseList');
+  list.innerHTML = '';
+  for (const name of bs){
+    if (seen.has(name)) continue; seen.add(name);
+    const o = document.createElement('option'); o.value = name; list.appendChild(o);
+  }
+  const main = r ? r.mainline : '';
+  $('#base').placeholder = main ? (main + ' — the target\'s mainline') : 'the target\'s mainline';
+}
+
+// Picking an existing target branch means updating that branch, so mirror it into the
+// write target. Leaving base blank restores the fresh port/<feature> default.
+$('#base') && ($('#base').oninput = () => {
+  const base = $('#base').value.trim();
+  const feat = $('#branchInput').value.trim().replace(/^origin\//,'').replace(/\//g,'-');
+  $('#onto').value = base ? base : (feat ? 'port/' + feat : '');
+  $('#baseHint').textContent = base
+    ? 'replays the feature on top of this branch and pushes back to it'
+    : "blank = a fresh cut from the target's mainline";
+});
+
+const hidePop = () => { $('#branchPop').hidden = true; branchSel = -1; };
+const matches = q => {
+  q = q.trim().toLowerCase();
+  if (!q) return branches.slice(0, 60);
+  const terms = q.split(/\s+/);
+  return branches.filter(b => {
+    const hay = (b.name + ' ' + b.subject + ' ' + b.author + ' ' + b.when).toLowerCase();
+    return terms.every(t => hay.includes(t));
+  }).slice(0, 60);
+};
+const hl = (text, q) => {
+  const t = esc(text); q = q.trim();
+  if (!q) return t;
+  return q.split(/\s+/).filter(Boolean).reduce((acc, term) => {
+    const re = new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'ig');
+    return acc.replace(re, '<mark>$1</mark>');
+  }, t);
+};
+
+function showPop(){
+  const q = $('#branchInput').value;
+  const list = matches(q);
+  $('#branchClear').hidden = !q;
+  $('#branchPop').innerHTML = list.length
+    ? list.map((b,i) => `<div class="opt${i===branchSel?' sel':''}" data-name="${esc(b.name)}">
+         <div class=bn>${hl(b.name, q)}</div>
+         <div class=bm>${esc(b.when)} · ${hl(b.author, q)} · ${hl(b.subject.slice(0,72), q)}</div>
+       </div>`).join('')
+    : `<div class=none>Nothing matches “${esc(q)}”.</div>`;
+  $('#branchPop').hidden = false;
+  $('#branchPop').querySelectorAll('.opt').forEach(el => {
+    el.onmousedown = e => { e.preventDefault(); pick(el.dataset.name); };
+  });
+}
+function pick(name){
+  $('#branchInput').value = name;
+  $('#branchClear').hidden = false;
+  hidePop();
+}
+$('#branchInput').oninput = () => { branchSel = -1; showPop(); };
+$('#branchInput').onfocus = showPop;
+$('#branchInput').onblur  = () => setTimeout(hidePop, 120);
+$('#branchClear').onclick = () => { $('#branchInput').value=''; $('#branchInput').focus(); showPop(); };
+$('#branchInput').onkeydown = e => {
+  const opts = $('#branchPop').querySelectorAll('.opt');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if (!opts.length) return;
+    branchSel = e.key === 'ArrowDown'
+      ? Math.min(branchSel + 1, opts.length - 1) : Math.max(branchSel - 1, 0);
+    showPop();
+    $('#branchPop').querySelectorAll('.opt')[branchSel]?.scrollIntoView({block:'nearest'});
+  } else if (e.key === 'Enter'){
+    e.preventDefault();
+    if (branchSel >= 0 && opts[branchSel]) pick(opts[branchSel].dataset.name);
+    else { hidePop(); $('#analyze').click(); }
+  } else if (e.key === 'Escape'){ hidePop(); }
+};
+
+function steps(){
+  const on = (id,cls) => { const e=$('#'+id); e.className = 'step' + (cls?' '+cls:''); };
+  if (!S){ on('s1','on'); on('s2'); on('s3'); on('s4'); return; }
+  on('s1','done');
+  on('s2', S.commits?.length ? 'done' : 'on');
+  const cs = S.conflicts||[];
+  const replayed = S.state==='conflicts'||S.state==='clean'||S.state==='pushed';
+  on('s3', replayed ? (cs.length ? 'on' : 'done') : '');
+  on('s4', S.state==='pushed' ? 'done' : (S.state==='clean' ? 'on' : ''));
+}
+
+$('#analyze').onclick = async () => {
+  const br = $('#branchInput').value.trim();
+  if (!br){ fail(new Error('Pick a feature branch — type to search, or press ↓ to browse.'));
+            $('#branchInput').focus(); return; }
+  clearErr(); const b=$('#analyze'); b.disabled=true; b.innerHTML='<span class=spin></span>Analysing';
+  try {
+    S = await api('/ace/merger/analyze', {from:$('#from').value, to:$('#to').value, branch:br});
+    $('#onto').value = 'port/' + $('#branchInput').value.trim().replace(/^origin\//,'').replace(/\//g,'-');
+    render();
+  } catch(e){ fail(e); } finally { b.disabled=false; b.textContent='Analyse →'; }
+};
+
+$('#apply').onclick = async () => {
+  clearErr(); const b=$('#apply'); b.disabled=true; b.innerHTML='<span class=spin></span>Replaying';
+  try { S = await api('/ace/merger/apply', {id:S.id, onto:$('#onto').value, base:$('#base').value.trim()}); render(); }
+  catch(e){ fail(e); } finally { b.disabled=false; b.textContent='Replay onto target →'; }
+};
+
+window.resolve = async (path, btn) => {
+  clearErr(); btn.disabled = true;
+  try { S = await api('/ace/merger/resolve', {id:S.id, path}); render(); poll(); }
+  catch(e){ fail(e); btn.disabled=false; btn.textContent='Propose resolution'; }
+};
+
+// Reconciling two ~30KB files runs for minutes, so the server does it off the
+// request and we watch the session instead of holding a connection open.
+let pollTimer = null;
+function poll(){
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    try {
+      const j = await api('/ace/merger/status?id=' + encodeURIComponent(S.id));
+      S = j; render();
+      if (!(S.conflicts||[]).some(c => c.resolving)) { clearInterval(pollTimer); pollTimer = null; }
+    } catch(e){ clearInterval(pollTimer); pollTimer = null; fail(e); }
+  }, 3000);
+}
+
+// Live clock on anything in flight, so a long wait still looks alive.
+setInterval(() => {
+  document.querySelectorAll('[data-since]').forEach(el => {
+    const t = Math.floor((Date.now() - new Date(el.dataset.since)) / 1000);
+    el.textContent = t < 60 ? t + 's' : Math.floor(t/60) + 'm ' + (t%60) + 's';
+  });
+}, 1000);
+window.accept = async (path, ta) => {
+  clearErr();
+  try { S = await api('/ace/merger/accept', {id:S.id, path, content: ta ? ta.value : ''}); render(); }
+  catch(e){ fail(e); }
+};
+
+$('#verify').onclick = async () => {
+  clearErr(); const b=$('#verify'); b.disabled=true; b.innerHTML='<span class=spin></span>Compiling';
+  try {
+    const v = await api('/ace/merger/verify', {id:S.id});
+    $('#verifyOut').hidden = false;
+    $('#verifyOut').textContent = (v.ok ? '✅ compiled — ' : '❌ compile FAILED — ')
+      + (v.targets||[]).join('  ') + '\n\n' + (v.output || v.note || '');
+    $('#push').disabled = !v.ok;
+    $('#finishState').textContent = v.ok
+      ? 'compiles against the target fork' : 'fix the resolution before raising an MR';
+  } catch(e){ fail(e); }
+  finally { b.disabled=false; b.textContent='Compile touched modules'; }
+};
+
+$('#push').onclick = async () => {
+  clearErr(); const b=$('#push'); b.disabled=true; b.innerHTML='<span class=spin></span>Pushing';
+  try {
+    const r = await api('/ace/merger/push', {id:S.id});
+    S = r.session;
+    const bn=$('#doneBanner'); bn.hidden=false;
+    bn.innerHTML = `Pushed <code>${esc(S.onto)}</code> — <a href="${r.mr}" target="_blank" rel="noopener">open the merge request →</a>`;
+    render();
+  } catch(e){ fail(e); b.disabled=false; }
+  finally { b.textContent='Push & open merge request'; }
+};
+
+$('#discard').onclick = async () => {
+  if (!S) return;
+  await api('/ace/merger/discard', {id:S.id}).catch(()=>{});
+  S = null;
+  ['planCard','conflictCard','finishCard','doneBanner'].forEach(i => $('#'+i).hidden = true);
+  $('#log').textContent = 'Session discarded; worktree removed.';
+  steps();
+};
+
+function render(){
+  if (!S) return;
+  steps();
+  $('#planCard').hidden = false;
+
+  const cs = S.conflicts||[], files = S.files||[];
+  const absent = files.filter(f => f.status==='absent').length;
+  const open = cs.filter(c => !c.accepted).length;
+  $('#stats').innerHTML = [
+    ['c', S.commits?.length||0, 'feature commits'],
+    ['',  files.length,          'files touched'],
+    ['r', absent,                'absent in target'],
+    ['g', (S.applied||[]).length,'replayed clean'],
+    [open?'a':'g', open,         'conflicts open'],
+  ].map(([cls,v,k]) => `<div class="stat ${cls}"><div class=v>${v}</div><div class=k>${k}</div></div>`).join('');
+
+  $('#commits').innerHTML = S.commits?.length
+    ? `<table><thead><tr><th>commit</th><th>subject</th><th>author</th><th>date</th></tr></thead><tbody>`
+      + S.commits.map(c => `<tr><td><code>${esc(c.short)}</code></td><td>${esc(c.subject)}</td>
+          <td class=muted>${esc(c.author)}</td><td class=muted>${esc(c.date)}</td></tr>`).join('')
+      + `</tbody></table>`
+    : `<div class=empty>No feature commits found. The branch may already be merged, or it
+        may contain only mainline merges.</div>`;
+
+  $('#files').innerHTML = files.length
+    ? `<table><thead><tr><th>file</th><th>in target</th><th></th></tr></thead><tbody>`
+      + files.map(f => `<tr><td class=path>${esc(f.path)}</td>
+          <td><span class="pill ${f.status}">${f.status}</span></td>
+          <td class=muted>${esc(f.note||'')}</td></tr>`).join('')
+      + `</tbody></table>`
+    : `<div class=empty>Nothing to port.</div>`;
+
+  $('#conflictCard').hidden = !cs.length;
+  $('#conflicts').innerHTML = cs.map((c,i) => {
+    const m = /^\[(\w+) risk\]/.exec(c.rationale||'');
+    const risk = m ? `<span class="pill risk-${m[1]}">${m[1]} risk</span>` : '';
+    return `<div class=conf>
+      <div class=conf-h>
+        <span class=path>${esc(c.path)}</span>
+        <span class=muted style="font-size:12px">${c.hunks} hunk${c.hunks===1?'':'s'}</span>
+        <span class=muted style="font-size:12px;margin-left:auto">${esc(S.from.name)} → ${esc(S.to.name)}</span>
+        ${risk}
+        ${c.accepted?'<span class="pill accepted">accepted</span>':''}
+      </div>
+      <div class=conf-b>
+        ${c.error?`<div class=err style="margin:0 0 12px">${esc(c.error)}</div>`:''}
+        ${c.rationale?`<div class=rat>${esc(c.rationale)}</div>`:''}
+        ${c.resolution
+          ? `<label>merged result — edit before accepting if you disagree</label>
+             <textarea id="res${i}">${esc(c.resolution)}</textarea>`
+          : `<div class=two>
+               <div><label>target — ${esc(S.to.name)} has this today</label><textarea readonly>${esc(c.ours)}</textarea></div>
+               <div><label>incoming — from ${esc(S.from.name)}</label><textarea readonly>${esc(c.theirs)}</textarea></div>
+             </div>`}
+        <div class=acts>
+          ${c.resolving
+            ? `<span class=muted style="font-size:12.5px"><span class=spin></span>Reading both sides and rewriting the file —
+                 <span data-since="${c.since}">0s</span> elapsed. Large files take a few minutes.</span>`
+            : c.accepted ? '<span class=muted style="font-size:12.5px">staged in the worktree</span>'
+            : c.resolution
+              ? `<button class="go sm" onclick="accept('${esc(c.path)}', document.getElementById('res${i}'))">Accept &amp; stage</button>
+                 <button class="ghost sm" onclick="resolve('${esc(c.path)}', this)">Re-propose</button>`
+              : `<button class=sm onclick="resolve('${esc(c.path)}', this)">Propose resolution</button>`}
+        </div>
+      </div></div>`;
+  }).join('');
+
+  const clean = S.state==='clean' || S.state==='pushed';
+  $('#finishCard').hidden = !clean;
+  if (S.state==='pushed') $('#push').disabled = true;
+  $('#log').textContent = (S.log||[]).join('\n') || 'Nothing yet.';
+}
+
+steps();
+loadRepos().catch(fail);
+</script>

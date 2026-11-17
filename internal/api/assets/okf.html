@@ -1,0 +1,630 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ORBIT · OKF</title>
+<style>
+/* Palette lifted from the Framer project "Energetic Checkbox" (ORBIT / OKF), exact values.
+   Fonts are not: the design calls for Fontshare families, and this console ships inside a single
+   static binary that makes no external requests, so the system stack carries the same weights and
+   tracking instead. */
+:root{
+  --ink:#060610;          /* page ground        */
+  --surface:#101020;      /* cards, alt bands   */
+  --line:#2b2351;         /* signal line        */
+  --violet:#8b5cff;
+  --cyan:#55e6ff;
+  --mint:#65f3b2;
+  --copy:#f1efff;
+  --muted:#9e99c7;
+  --rd:#fb7185;
+  --mono:ui-monospace,SFMono-Regular,Menlo,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--copy);
+  font:15px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+body{padding-bottom:0}
+.band{border-top:1px solid rgba(43,35,81,.55)}
+.band.alt{background:var(--surface)}
+.inner{max-width:1072px;margin:0 auto;padding:0 24px}
+a{color:var(--violet)}
+
+/* ── type ─────────────────────────────────────────────── */
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--cyan)}
+.display{font-size:clamp(34px,5vw,54px);line-height:1.06;letter-spacing:-.022em;font-weight:700;
+  margin:16px 0 0;color:#fff}
+.h2{font-size:clamp(23px,2.6vw,31px);line-height:1.18;letter-spacing:-.018em;font-weight:620;
+  margin:12px 0 0;color:#fff}
+.body{color:var(--muted);font-size:15px;max-width:56ch;margin:16px 0 0}
+.meta{font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.mint{color:var(--mint)} .cy{color:var(--cyan)} .muted{color:var(--muted)} .bad{color:var(--rd)}
+
+/* ── hero ─────────────────────────────────────────────── */
+.statusline{display:flex;justify-content:space-between;align-items:center;
+  padding:26px 0 0;font:600 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase}
+.statusline .brand{color:var(--copy)}
+.statusline .brand b{color:var(--violet);font-weight:600}
+.agent{color:var(--muted);display:flex;align-items:center;gap:8px}
+.agent i{width:6px;height:6px;border-radius:50%;background:var(--mint);
+  box-shadow:0 0 9px var(--mint);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.hero{display:grid;grid-template-columns:1fr 420px;gap:48px;align-items:center;
+  padding:52px 0 64px}
+@media(max-width:940px){.hero{grid-template-columns:1fr;gap:34px} .orbit{display:none}}
+
+.orbit{position:relative;height:300px;display:grid;place-items:center}
+.ring{position:absolute;border:1px solid rgba(139,92,255,.22);border-radius:50%}
+.ring.r1{width:300px;height:300px;animation:spin 46s linear infinite}
+.ring.r2{width:208px;height:208px;border-color:rgba(85,230,255,.16)}
+.ring.r3{width:120px;height:120px;border-style:dashed;border-color:rgba(241,239,255,.25);
+  animation:spin 17s linear infinite reverse}
+.ring.r1::after{content:"";position:absolute;top:-4px;left:50%;width:9px;height:9px;
+  margin-left:-4.5px;border-radius:50%;background:var(--mint);box-shadow:0 0 14px var(--mint)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.core{width:96px;height:96px;border-radius:50%;
+  background:radial-gradient(circle at 42% 38%, #b69bff, var(--violet) 55%, #4c1fb8);
+  box-shadow:0 0 62px rgba(139,92,255,.75), inset 0 0 30px rgba(255,255,255,.22)}
+.orbit .cap{position:absolute;bottom:-4px;width:100%;text-align:center;
+  font:600 10px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--cyan)}
+
+/* ── sections ─────────────────────────────────────────── */
+.sec{padding:56px 0 60px}
+.sechead{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+
+/* ── cards / controls ─────────────────────────────────── */
+.card{background:rgba(16,16,32,.72);border:1px solid var(--line);border-radius:18px;padding:20px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:26px}
+@media(max-width:880px){.cols{grid-template-columns:1fr}}
+
+label{display:block;font:600 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 7px}
+select,input{width:100%;background:rgba(6,6,16,.7);color:var(--copy);border:1px solid var(--line);
+  border-radius:11px;padding:11px 13px;font:inherit;font-size:14px;transition:border-color .2s}
+select:focus,input:focus{outline:none;border-color:rgba(139,92,255,.75)}
+button{background:var(--violet);color:#fff;border:1px solid rgba(139,92,255,.9);border-radius:11px;
+  padding:11px 20px;font:inherit;font-weight:560;font-size:14px;cursor:pointer;white-space:nowrap;
+  transition:transform .12s,box-shadow .22s,filter .2s}
+button:hover:not(:disabled){filter:brightness(1.12);box-shadow:0 10px 26px -12px rgba(139,92,255,1);
+  transform:translateY(-1px)}
+button:disabled{opacity:.38;cursor:not-allowed}
+button.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+
+.drop{border:1.5px dashed rgba(139,92,255,.32);border-radius:16px;padding:34px 20px;text-align:center;
+  cursor:pointer;transition:border-color .2s,background .2s;min-height:196px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.drop:hover,.drop.hot{border-color:rgba(139,92,255,.8);background:rgba(139,92,255,.07)}
+.drop .ic{width:44px;height:44px;border-radius:12px;background:var(--violet);display:grid;
+  place-items:center;font-size:19px;margin-bottom:12px;color:#fff;
+  box-shadow:0 10px 26px -12px rgba(139,92,255,1)}
+.drop .t{font-weight:560;font-size:15px}
+.drop .s{color:var(--muted);font-size:13px}
+
+.live{display:flex;flex-direction:column;min-height:196px}
+.live .top{display:flex;justify-content:space-between;align-items:center}
+.live .file{font-size:15px;margin-top:14px;word-break:break-all}
+.bar{height:5px;border-radius:999px;background:rgba(241,239,255,.08);overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .45s}
+.stats{display:flex;gap:20px;margin-top:12px;font-size:12.5px;color:var(--muted)}
+.stats b{color:var(--copy);font-weight:560}
+.live .msg{margin-top:auto;padding-top:12px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+
+/* ── constellation ────────────────────────────────────── */
+/* Height is pinned on the grid, not on the canvas alone: the grounding index has no natural
+   limit, so a 39-concept field grew the row to 1140px and the constellation stretched with it. */
+.field{display:grid;grid-template-columns:1fr 288px;gap:0;margin-top:26px;height:480px;
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;background:rgba(16,16,32,.72)}
+@media(max-width:880px){.field{grid-template-columns:1fr;height:auto}
+  #gwrap{height:380px} .gi{height:340px;border-left:none;border-top:1px solid var(--line)}}
+#gwrap{position:relative;height:100%;min-height:0;
+  background:radial-gradient(560px 330px at 45% 45%, rgba(139,92,255,.10), transparent 70%)}
+#graph{display:block;width:100%;height:100%;cursor:grab}
+#graph:active{cursor:grabbing}
+.ghint{position:absolute;right:14px;top:13px;font:500 10px/1 var(--mono);letter-spacing:.1em;
+  color:var(--muted);opacity:.7;pointer-events:none}
+.legend{position:absolute;left:14px;bottom:13px;display:flex;gap:12px;flex-wrap:wrap;
+  font:500 10px/1.6 var(--mono);color:var(--muted);pointer-events:none}
+.legend i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px}
+.gempty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);
+  font-size:13.5px;text-align:center;padding:40px;pointer-events:none}
+
+.gi{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.gi .hd{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;
+  justify-content:space-between;align-items:center;
+  font:600 10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.gi .hd .on{color:var(--mint)}
+.gi .fl{padding:10px 12px;border-bottom:1px solid var(--line)}
+.gi .fl input{padding:7px 10px;font-size:12.5px;border-radius:8px}
+.gi .body{overflow:auto;flex:1}
+.ci{padding:9px 16px;cursor:pointer;border-bottom:1px solid rgba(43,35,81,.4);transition:background .15s}
+.ci:hover{background:rgba(139,92,255,.10)}
+.ci.lit{background:rgba(101,243,178,.09);box-shadow:inset 2px 0 0 var(--mint)}
+.ci.lit .t{color:var(--mint)}
+.ci .t{font-size:13px;font-weight:530;line-height:1.35}
+.ci .m{font:500 10.5px/1.5 var(--mono);color:var(--muted);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── ask ──────────────────────────────────────────────── */
+.askrow{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:26px}
+@media(max-width:620px){.askrow{grid-template-columns:1fr}}
+.askrow input{padding:14px 16px;border-radius:13px;font-size:14.5px}
+.askrow button{padding:14px 26px;border-radius:13px;
+  font:600 11.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.grounded{margin-top:18px;border:1px solid var(--line);border-radius:16px;
+  background:rgba(6,6,16,.55);padding:18px 20px}
+.grounded .gh{display:flex;justify-content:space-between;align-items:center;
+  font:600 10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--mint)}
+.grounded .gh span{color:var(--muted)}
+.answer{white-space:pre-wrap;line-height:1.72;font-size:14.5px;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips a{font:500 11.5px/1 var(--mono);text-decoration:none;color:var(--cyan);
+  border:1px solid rgba(85,230,255,.28);background:rgba(85,230,255,.07);
+  border-radius:8px;padding:6px 11px;transition:background .18s}
+.chips a:hover{background:rgba(85,230,255,.16)}
+
+.sig{display:flex;align-items:center;justify-content:center;gap:9px;padding:26px 0 40px;
+  font-size:12.5px;color:var(--muted)}
+.sig i{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 9px var(--mint)}
+
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+th{text-align:left;font:600 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);padding:0 12px 9px 0;border-bottom:1px solid var(--line)}
+td{padding:9px 12px 9px 0;border-bottom:1px solid rgba(43,35,81,.45);vertical-align:top}
+
+pre{background:rgba(6,6,16,.8);border:1px solid var(--line);border-radius:12px;padding:16px;
+  overflow:auto;font-size:12.5px;line-height:1.6;max-height:54vh;white-space:pre-wrap}
+dialog{background:var(--surface);color:var(--copy);border:1px solid var(--line);border-radius:18px;
+  max-width:880px;width:92vw;padding:22px}
+dialog::backdrop{background:rgba(3,2,8,.78);backdrop-filter:blur(4px)}
+
+.spin{display:inline-block;width:11px;height:11px;border:2px solid rgba(139,92,255,.25);
+  border-top-color:var(--violet);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
+</style>
+
+<!-- ══ hero ══════════════════════════════════════════════ -->
+<div class="inner">
+  <div class="statusline">
+    <div class="brand">ORBIT <b>/</b> OKF</div>
+    <div class="agent"><i></i><span id="agentState">Agent online</span></div>
+  </div>
+</div>
+
+<div class="inner">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Open Knowledge Format</div>
+      <h1 class="display">Turn source files<br>into a living field<br>of knowledge.</h1>
+      <p class="body">Upload your documents, follow the relationships between concepts,
+        then ask questions with every answer grounded in the source.</p>
+    </div>
+    <div class="orbit">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      <div class="core"></div>
+      <div class="cap" id="orbitCap">Scanning relationships</div>
+    </div>
+  </div>
+</div>
+
+<div class="inner" id="gate" hidden>
+  <div class="card" style="border-color:rgba(251,113,133,.4);margin-bottom:40px">
+    <div class="eyebrow" style="color:var(--rd)">Not signed in</div>
+    <h2 class="h2">This field is private.</h2>
+    <p class="body" id="gateMsg">The console reads and writes your company's documents,
+      so it needs an approved ACE account.</p>
+    <p style="margin-top:20px"><a href="/"><button>Go to ACE and sign in</button></a></p>
+  </div>
+</div>
+
+<div id="app">
+
+<!-- ══ 01 load the field ═════════════════════════════════ -->
+<div class="band alt">
+  <div class="inner sec">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">01 / Load the field</div>
+        <h2 class="h2">Bring your documents into orbit.</h2>
+      </div>
+      <div class="meta">PDF · DOCX · Markdown · TXT · HTML</div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <div class="drop" id="drop">
+          <div class="ic">↗</div>
+          <div class="t">Drop a source bundle</div>
+          <div class="s">or choose files from your workspace</div>
+        </div>
+        <input type="file" id="files" multiple hidden accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm">
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;margin-top:16px">
+          <div><label for="bundle">Open field</label>
+            <select id="bundle"><option value="">— new field —</option></select></div>
+          <div><label for="newName">Or name one</label>
+            <input id="newName" placeholder="compliance-2026" autocomplete="off"></div>
+          <div><label>&nbsp;</label><button id="go" disabled>Distil</button></div>
+        </div>
+      </div>
+
+      <div class="card live">
+        <div class="top">
+          <div class="eyebrow">Extraction / <span id="liveState" class="muted">idle</span></div>
+          <div class="mint" style="font:600 15px/1 var(--mono)" id="pct">—</div>
+        </div>
+        <div class="file" id="liveFile">No document loaded</div>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="stats">
+          <div><b id="sConcepts">0</b> concepts</div>
+          <div><b id="sLinks">0</b> links</div>
+          <div><b id="sHeld">0</b> held out</div>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 02 follow the signal ══════════════════════════════ -->
+<div class="band">
+  <div class="inner sec">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">02 / Follow the signal</div>
+        <h2 class="h2">Watch the ideas connect.</h2>
+      </div>
+      <div class="meta" id="fieldMeta">0 concepts / 0 links</div>
+    </div>
+
+    <div class="field">
+      <div id="gwrap">
+        <canvas id="graph"></canvas>
+        <div class="ghint">drag · scroll to zoom · click a node</div>
+        <div class="legend" id="legend"></div>
+        <div class="gempty" id="gempty">Nothing in orbit yet — distil a document to raise its field.</div>
+      </div>
+      <div class="gi">
+        <div class="hd"><span>Grounding index</span><span class="on" id="giState">—</span></div>
+        <div class="fl"><input id="filter" placeholder="filter concepts…" autocomplete="off"></div>
+        <div class="body" id="clist"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 03 ask with receipts ══════════════════════════════ -->
+<div class="band alt">
+  <div class="inner sec">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">03 / Ask with receipts</div>
+        <h2 class="h2">Ask the field. Trace every answer.</h2>
+      </div>
+      <div class="meta">No vectors · source-led</div>
+    </div>
+
+    <div class="askrow">
+      <input id="q" placeholder="Ask about your documents…" autocomplete="off">
+      <button id="ask">Ask agent</button>
+    </div>
+    <div id="askOut"></div>
+  </div>
+</div>
+
+<!-- ══ held out ══════════════════════════════════════════ -->
+<div class="band" id="rejCard" hidden>
+  <div class="inner sec">
+    <div class="eyebrow" style="color:var(--rd)">Held out</div>
+    <h2 class="h2">Not grounded in the source.</h2>
+    <p class="body">Every concept must quote its document, and the quote must actually appear there.
+      These failed that check and never entered the field.</p>
+    <table><thead><tr><th>Concept</th><th>Reason</th></tr></thead><tbody id="rejBody"></tbody></table>
+  </div>
+</div>
+
+<div class="sig"><i></i> ORBIT keeps every answer attached to the evidence.</div>
+</div>
+
+<dialog id="dlg">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px">
+    <b id="dlgTitle" class="mono"></b>
+    <button class="ghost" onclick="document.getElementById('dlg').close()">Close</button>
+  </div>
+  <pre id="dlgBody"></pre>
+  <div id="dlgLinks" class="chips"></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const SKEY = "ace2.session";
+const session = () => { try { return JSON.parse(localStorage.getItem(SKEY) || "null"); } catch(e){ return null; } };
+
+async function api(url, opts){
+  const s = session();
+  if(!s || !s.token){ showGate(); throw new Error("not signed in"); }
+  opts = opts || {};
+  opts.headers = Object.assign({}, opts.headers || {}, {"X-Ace-Token": s.token});
+  const res = await fetch(url, opts);
+  if(res.status === 401 || res.status === 403){ const t = await res.text(); showGate(t); throw new Error(t); }
+  return res;
+}
+function showGate(m){ $('#gate').hidden=false; $('#app').hidden=true;
+  $('#agentState').textContent='Signed out';
+  if(m) $('#gateMsg').textContent=m; }
+function hideGate(){ $('#gate').hidden=true; $('#app').hidden=false; $('#agentState').textContent='Agent online'; }
+
+let concepts = [], lit = new Set(), pollTimer = null;
+const fieldName = () => ($('#newName').value.trim() || $('#bundle').value).trim();
+
+// ── constellation ────────────────────────────────────────────────────────────
+// The links are the product: OKF's edges are placed deliberately by the distiller, so seeing
+// them is how you judge whether a bundle connected the document's ideas or merely listed them.
+const cv = $('#graph'), ctx = cv.getContext('2d');
+let nodes = [], edges = [], view = {x:0,y:0,k:1}, hover = null, raf = null, typeColor = {};
+const PALETTE = ['#8b5cff','#55e6ff','#65f3b2','#f1c40f','#fb7185','#a78bfa','#f0abfc','#5eead4'];
+
+function buildGraph(){
+  const byPath = {}; nodes = []; edges = [];
+  const types = [...new Set(concepts.map(c=>c.type||'other'))].sort();
+  typeColor = {}; types.forEach((t,i)=> typeColor[t] = PALETTE[i % PALETTE.length]);
+  const R = Math.min(cv.width, cv.height) * 0.33;
+  concepts.forEach((c,i)=>{
+    const a = (i/concepts.length)*Math.PI*2;
+    byPath[c.path] = { p:c.path, c,
+      x: cv.width/2 + Math.cos(a)*R + (Math.random()-.5)*40,
+      y: cv.height/2 + Math.sin(a)*R + (Math.random()-.5)*40, vx:0, vy:0, deg:0 };
+    nodes.push(byPath[c.path]);
+  });
+  concepts.forEach(c => (c.links||[]).forEach(l => {
+    if(byPath[l] && byPath[c.path]){ edges.push([byPath[c.path], byPath[l]]);
+      byPath[c.path].deg++; byPath[l].deg++; } }));
+  $('#legend').innerHTML = types.slice(0,8).map(t =>
+    `<span><i style="background:${typeColor[t]}"></i>${esc(t)}</span>`).join('');
+  $('#gempty').hidden = concepts.length > 0;
+  view = {x:0,y:0,k:1};
+  tick(140);
+}
+
+function layout(steps){
+  for(let s=0;s<steps;s++){
+    for(const n of nodes){ n.vx*=.82; n.vy*=.82; }
+    for(let i=0;i<nodes.length;i++) for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i], b=nodes[j];
+      const dx=b.x-a.x, dy=b.y-a.y; let d2=dx*dx+dy*dy||1;
+      if(d2>90000) continue;                    // skip distant pairs; n is small
+      const d=Math.sqrt(d2), f=2200/d2, ux=dx/d*f, uy=dy/d*f;
+      a.vx-=ux; a.vy-=uy; b.vx+=ux; b.vy+=uy;
+    }
+    for(const [a,b] of edges){
+      const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy)||1, f=(d-92)*.012;
+      const ux=dx/d*f, uy=dy/d*f;
+      a.vx+=ux; a.vy+=uy; b.vx-=ux; b.vy-=uy;
+    }
+    const cx=cv.width/2, cy=cv.height/2;
+    for(const n of nodes){ n.vx+=(cx-n.x)*.0016; n.vy+=(cy-n.y)*.0016; n.x+=n.vx; n.y+=n.vy; }
+  }
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(view.k,0,0,view.k,view.x,view.y);
+  const litOn = lit.size>0;
+  for(const [a,b] of edges){
+    const on = litOn && lit.has(a.p) && lit.has(b.p);
+    const near = hover && (a===hover||b===hover);
+    ctx.strokeStyle = on ? 'rgba(101,243,178,.6)' : near ? 'rgba(139,92,255,.55)'
+                    : litOn ? 'rgba(139,92,255,.07)' : 'rgba(139,92,255,.2)';
+    ctx.lineWidth = (on||near) ? 1.7/view.k : 0.9/view.k;
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+  }
+  for(const n of nodes){
+    const on = lit.has(n.p), dim = litOn && !on;
+    const r = (3.6 + Math.min(n.deg,7)*.85)/view.k;
+    ctx.globalAlpha = dim ? .2 : 1;
+    ctx.fillStyle = on ? '#65f3b2' : (typeColor[n.c.type||'other'] || '#8b5cff');
+    if(on || n===hover){ ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 15/view.k; }
+    ctx.beginPath(); ctx.arc(n.x,n.y,r,0,7); ctx.fill(); ctx.shadowBlur = 0;
+    if(n===hover || (on && nodes.length<60) || (view.k>1.7 && !dim)){
+      ctx.globalAlpha = dim ? .3 : .93;
+      ctx.fillStyle = '#f1efff';
+      ctx.font = `${11/view.k}px ui-sans-serif,system-ui,sans-serif`;
+      ctx.fillText(n.c.title || n.p, n.x + r + 5/view.k, n.y + 3.5/view.k);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+function tick(steps){ cancelAnimationFrame(raf); let left=steps;
+  const run=()=>{ if(left-- > 0){ layout(2); draw(); raf=requestAnimationFrame(run); } else draw(); }; run(); }
+function fitCanvas(){ const r=$('#gwrap').getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=r.width*dpr; cv.height=r.height*dpr; cv.style.width=r.width+'px'; cv.style.height=r.height+'px'; }
+const toWorld = e => { const r=cv.getBoundingClientRect(), dpr=cv.width/r.width;
+  return {x:((e.clientX-r.left)*dpr-view.x)/view.k, y:((e.clientY-r.top)*dpr-view.y)/view.k}; };
+function nodeAt(p){ let best=null,bd=1e9;
+  for(const n of nodes){ const d=Math.hypot(n.x-p.x,n.y-p.y); if(d<bd){bd=d;best=n;} }
+  return bd < 16/view.k ? best : null; }
+let drag=null;
+cv.addEventListener('mousedown', e => drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y});
+addEventListener('mouseup', ()=>drag=null);
+cv.addEventListener('mousemove', e => {
+  if(drag){ const dpr=cv.width/cv.getBoundingClientRect().width;
+    view.x=drag.vx+(e.clientX-drag.x)*dpr; view.y=drag.vy+(e.clientY-drag.y)*dpr; draw(); return; }
+  const h=nodeAt(toWorld(e)); if(h!==hover){ hover=h; cv.title=h?(h.c.title||h.p):''; draw(); } });
+cv.addEventListener('wheel', e => { e.preventDefault();
+  const b=cv.getBoundingClientRect(), dpr=cv.width/b.width, p=toWorld(e);
+  const k=Math.max(.35, Math.min(4, view.k*(e.deltaY<0?1.12:.89)));
+  view.x=(e.clientX-b.left)*dpr-p.x*k; view.y=(e.clientY-b.top)*dpr-p.y*k; view.k=k; draw();
+}, {passive:false});
+cv.addEventListener('click', e => { const n=nodeAt(toWorld(e)); if(n) openConcept(n.p); });
+addEventListener('resize', ()=>{ fitCanvas(); tick(40); });
+
+// ── data ─────────────────────────────────────────────────────────────────────
+async function loadFields(){
+  const r = await api('/ace/okf/bundles').then(r=>r.json()).catch(()=>({bundles:[]}));
+  const sel=$('#bundle'), keep=sel.value;
+  sel.innerHTML = '<option value="">— new field —</option>' +
+    (r.bundles||[]).map(b=>`<option value="${esc(b.name)}">${esc(b.name)} · ${b.concepts} concepts</option>`).join('');
+  if(keep) sel.value = keep;
+  sync();
+}
+function sync(){
+  const n=$('#files').files.length;
+  $('#go').disabled = !fieldName();
+  $('#go').textContent = n ? `Distil ${n}` : 'Distil';
+}
+$('#bundle').onchange = () => { sync(); const n=$('#bundle').value; if(n) loadField(n); };
+$('#newName').oninput = sync;
+$('#drop').onclick = () => $('#files').click();
+['dragenter','dragover'].forEach(e=>$('#drop').addEventListener(e,ev=>{ev.preventDefault();$('#drop').classList.add('hot')}));
+['dragleave','drop'].forEach(e=>$('#drop').addEventListener(e,ev=>{ev.preventDefault();$('#drop').classList.remove('hot')}));
+$('#drop').addEventListener('drop', ev => { $('#files').files=ev.dataTransfer.files; picked(); });
+$('#files').onchange = picked;
+function picked(){
+  const f=[...$('#files').files];
+  $('#drop').querySelector('.t').textContent = f.length
+    ? `${f.length} file${f.length>1?'s':''} ready` : 'Drop a source bundle';
+  $('#drop').querySelector('.s').textContent = f.length
+    ? f.map(x=>x.name).join(', ').slice(0,64) : 'or choose files from your workspace';
+  sync();
+}
+
+// One action: stage, upload, distil. Two buttons had people press Upload and stop.
+$('#go').onclick = async () => {
+  const name = fieldName();
+  $('#go').disabled = true;
+  try{
+    if($('#files').files.length){
+      const fd=new FormData(); fd.append('bundle',name);
+      for(const f of $('#files').files) fd.append('files',f);
+      $('#liveState').textContent='reading'; $('#liveState').className='cy';
+      $('#msg').innerHTML='<span class="spin"></span> extracting text…';
+      const r = await api('/ace/okf/upload',{method:'POST',body:fd}).then(r=>r.json());
+      $('#msg').innerHTML = (r.files||[]).map(f => f.error
+        ? `<span class="bad">✕ ${esc(f.name)} — ${esc(f.error)}</span>`
+        : `<span class="mint">✓</span> ${esc(f.name)} · ${f.kind} · ${f.chars.toLocaleString()} chars${f.pages?` · ${f.pages}p`:''}`
+      ).join('<br>');
+      $('#files').value=''; picked();
+    }
+    const fd2=new FormData(); fd2.append('bundle',name);
+    const res = await api('/ace/okf/build',{method:'POST',body:fd2});
+    if(!res.ok) throw new Error(await res.text());
+    poll(name);
+  }catch(e){ $('#msg').innerHTML=`<span class="bad">${esc(e.message||e)}</span>`;
+    $('#liveState').textContent='error'; $('#liveState').className='bad'; $('#go').disabled=false; }
+};
+
+function poll(name){
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const b = await api('/ace/okf/status?bundle='+encodeURIComponent(name)).then(r=>r.json()).catch(()=>null);
+    if(!b) return;
+    const pct = b.chunks ? Math.round(100*(b.chunks_done||0)/b.chunks) : 0;
+    const shown = b.state==='done' ? 100 : pct;
+    $('#bar').style.width = shown+'%';
+    $('#pct').textContent = shown+'%';
+    $('#liveState').textContent = b.state==='running' ? 'live' : b.state;
+    $('#liveState').className = b.state==='error' ? 'bad' : b.state==='done' ? 'mint' : 'cy';
+    $('#liveFile').textContent = (b.step||'').replace(/^distilling /,'') || name;
+    $('#sConcepts').textContent = b.concepts||0;
+    $('#sHeld').textContent = (b.rejected||[]).length;
+    $('#orbitCap').textContent = b.state==='running' ? 'Scanning relationships' : 'Field stable';
+    renderHeld(b.rejected||[]);
+    if(b.state!=='running'){
+      clearInterval(pollTimer); $('#go').disabled=false;
+      if(b.state==='done'){ await loadFields(); $('#bundle').value=name; $('#newName').value='';
+        await loadField(name); }
+      if(b.state==='error') $('#msg').innerHTML=`<span class="bad">${esc(b.error||'failed')}</span>`;
+    }
+  }, 1500);
+}
+
+function renderHeld(rej){
+  $('#rejCard').hidden = rej.length===0;
+  $('#sHeld').textContent = rej.length;
+  $('#rejBody').innerHTML = rej.slice(0,60).map(r =>
+    `<tr><td class="mono">${esc(r.path)}<div class="muted">${esc(r.title||'')}</div></td>
+         <td class="muted">${esc(r.reason)}</td></tr>`).join('');
+}
+
+async function loadField(name){
+  const r = await api('/ace/okf/concepts?bundle='+encodeURIComponent(name)).then(r=>r.json()).catch(()=>null);
+  if(!r || !r.concepts) return;
+  concepts = r.concepts; lit = new Set();
+  const links = concepts.reduce((a,c)=>a+(c.links||[]).length,0);
+  $('#fieldMeta').textContent = `${concepts.length} concepts / ${links} links`;
+  $('#sConcepts').textContent = concepts.length;
+  $('#sLinks').textContent = links;
+  $('#giState').textContent = `${concepts.length} in field`;
+  fitCanvas(); buildGraph(); renderList();
+}
+
+$('#filter').oninput = renderList;
+function renderList(){
+  const q=$('#filter').value.toLowerCase().trim();
+  const rows = concepts.filter(c => !q ||
+    (c.path+' '+(c.title||'')+' '+(c.type||'')+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q));
+  $('#clist').innerHTML = rows.map(c => {
+    const src=(c.extra||{}).source||'', pg=(c.extra||{}).page?` p.${c.extra.page}`:'';
+    return `<div class="ci${lit.has(c.path)?' lit':''}" data-p="${esc(c.path)}">
+      <div class="t">${esc(c.title||c.path)}</div>
+      <div class="m">${esc(c.type||'—')}${src?` · ${esc(src)}${esc(pg)}`:''}</div></div>`;
+  }).join('') || '<div class="ci muted">no match</div>';
+  $('#clist').querySelectorAll('.ci[data-p]').forEach(el => el.onclick = () => openConcept(el.dataset.p));
+}
+
+async function openConcept(p){
+  const name = $('#bundle').value || fieldName();
+  const r = await api(`/ace/okf/concepts?bundle=${encodeURIComponent(name)}&path=${encodeURIComponent(p)}`)
+    .then(r=>r.json()).catch(()=>null);
+  if(!r) return;
+  $('#dlgTitle').textContent = p;
+  $('#dlgBody').textContent = r.markdown||'';
+  const out=(r.concept.links||[]).map(l=>`<a href="#" data-p="${esc(l)}">→ ${esc(l)}</a>`);
+  const inb=(r.inbound||[]).map(l=>`<a href="#" data-p="${esc(l)}">← ${esc(l)}</a>`);
+  $('#dlgLinks').innerHTML = [...inb,...out].join('') || '<span class="muted">no links</span>';
+  $('#dlgLinks').querySelectorAll('a').forEach(a => a.onclick = e => { e.preventDefault(); openConcept(a.dataset.p); });
+  if(!$('#dlg').open) $('#dlg').showModal();
+}
+
+// ── ask: the answer lights its own path ──────────────────────────────────────
+$('#ask').onclick = doAsk;
+$('#q').addEventListener('keydown', e => { if(e.key==='Enter') doAsk(); });
+async function doAsk(){
+  const q=$('#q').value.trim(); if(!q) return;
+  const name = $('#bundle').value || fieldName();
+  const fd=new FormData(); fd.append('bundle',name); fd.append('q',q);
+  $('#ask').disabled=true;
+  $('#askOut').innerHTML='<div class="grounded"><div class="gh"><span style="color:var(--mint)">Grounded answer</span></div>'
+    + '<div class="answer muted"><span class="spin"></span> reading the index, following links…</div></div>';
+  try{
+    const res = await api('/ace/okf/ask',{method:'POST',body:fd});
+    if(!res.ok) throw new Error(await res.text());
+    const r = await res.json();
+    lit = new Set(r.opened||[]); draw(); renderList();
+    $('#giState').textContent = lit.size ? `${lit.size} opened` : `${concepts.length} in field`;
+    $('#askOut').innerHTML =
+      `<div class="grounded">
+         <div class="gh"><span style="color:var(--mint)">Grounded answer</span>
+           <span>${(r.opened||[]).length} sources</span></div>
+         <div class="answer">${esc(r.answer)}</div>
+         ${(r.opened||[]).length ? `<div class="chips">${r.opened.map(p=>
+             `<a href="#" data-p="${esc(p)}">${esc(p)}</a>`).join('')}</div>` : ''}
+       </div>`;
+    $('#askOut').querySelectorAll('.chips a').forEach(a =>
+      a.onclick = e => { e.preventDefault(); openConcept(a.dataset.p); });
+  }catch(e){ $('#askOut').innerHTML=`<div class="grounded"><div class="answer bad">${esc(e.message||e)}</div></div>`; }
+  $('#ask').disabled=false;
+}
+
+// ── boot ─────────────────────────────────────────────────────────────────────
+function boot(){ const s=session(); if(!s||!s.token){ showGate(); return false; } hideGate(); return true; }
+addEventListener('storage', e => { if(e.key===SKEY) boot(); });
+setInterval(()=>{ const s=session(); if(!s||!s.token) showGate(); }, 3000);
+
+fitCanvas();
+if(boot()) loadFields();
+</script>

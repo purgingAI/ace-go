@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05040a">
+<title>ACE Watch</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05040a; --card:rgba(255,255,255,.045); --stroke:rgba(255,255,255,.10);
+  --violet:#a855f7; --violet-3:#7c5cff; --magenta:#c026d3; --cyan:#22d3ee;
+  --text:#f4f0fd; --text-2:#b6adcf; --muted:#8b82a0;
+  --green:#4ade80; --amber:#fbbf24; --red:#fb7185;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(800px 500px at 10% -10%,rgba(124,92,255,.20),transparent 60%),
+             radial-gradient(700px 480px at 95% 8%,rgba(192,38,211,.13),transparent 58%)}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.wrap{position:relative;max-width:1180px;margin:0 auto;padding:16px 14px calc(30px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:11px;margin-bottom:16px;flex-wrap:wrap}
+.mark{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:17px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--violet),var(--magenta));box-shadow:0 8px 22px rgba(168,85,247,.35)}
+h1{margin:0;font-size:17px;letter-spacing:-.3px}
+.sub{font-size:11.5px;color:var(--muted);margin-top:1px}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  background:var(--card);border:1px solid var(--stroke);font-size:12px;color:var(--text-2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--green);box-shadow:0 0 9px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.45}}
+button{font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:11px;padding:10px 15px;
+  border:1px solid rgba(168,85,247,.3);background:var(--card);color:var(--text)}
+button.primary{background:linear-gradient(135deg,var(--violet-3),var(--magenta));border-color:transparent}
+button.ghost{border-color:var(--stroke);font-weight:500}
+button.tiny{padding:5px 10px;font-size:11.5px;border-radius:9px}
+input{font-family:inherit;font-size:16px;padding:12px 14px;border-radius:12px;width:100%;
+  background:rgba(0,0,0,.32);border:1px solid var(--stroke);color:var(--text);outline:none}
+label.lbl{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+  border:1px solid var(--stroke);border-radius:20px;padding:18px}
+.stack{display:grid;gap:13px}
+.note{font-size:12px;color:var(--muted);line-height:1.6}
+
+.feeds{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.feed{position:relative;border-radius:18px;overflow:hidden;background:#0a0713;border:1px solid var(--stroke);aspect-ratio:4/3}
+/* Not mirrored. The laptop mirrors its own preview because that is what a selfie view should do,
+   but the captured JPEG is the true orientation, and someone checking a room remotely wants to see
+   it the way it actually is — mirroring also rendered the alt text backwards while frames failed. */
+/* No z-index on the image, and everything else above it. The image carried z-index:1 while the
+   badges and labels had none, so an <img> with no picture yet painted its background over the
+   whole tile — the card looked empty even though the elements were there. */
+.feed img{width:100%;height:100%;object-fit:cover;display:block;background:#0a0713;position:relative;z-index:0}
+/* Decorative overlays never take clicks.
+   The name label spans the whole bottom strip of a tile, which is where the control button sits.
+   It was painting above the button — a blanket z-index rule here was overridden by a later,
+   equally specific `.feed .ctl{z-index:3}` — so every tap landed on the label and the server saw
+   ZERO control requests while the buttons looked perfectly normal. pointer-events is the durable
+   fix: a caption cannot swallow a tap however the stacking is later edited. */
+.feed .liveTag,.feed .who,.feed .placeholder,.feed .offTag{z-index:4;pointer-events:none}
+.feed .who{position:absolute;left:0;right:0;bottom:0;padding:26px 13px 11px;
+  background:linear-gradient(transparent,rgba(5,4,10,.92));font-size:13px;font-weight:600}
+.feed .who small{display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px}
+.feed .liveTag{position:absolute;left:11px;top:11px;display:flex;align-items:center;gap:6px;
+  padding:5px 10px;border-radius:999px;background:rgba(5,4,10,.7);border:1px solid rgba(74,222,128,.4);
+  font-size:10.5px;letter-spacing:1.2px;font-weight:700;color:var(--green);backdrop-filter:blur(6px)}
+.feed .ctl{position:absolute;right:11px;top:11px;z-index:9}
+.feed .ctl button{background:rgba(5,4,10,.82);border-color:rgba(251,113,133,.55);color:#ffd7de;
+  backdrop-filter:blur(6px);min-height:38px;padding:8px 13px}
+.feed .ctl button:active{transform:scale(.96)}
+.feed .liveTag i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+.feed.stale{opacity:.45;filter:grayscale(.6)}
+.feed.offline{border-style:dashed;background:#08060f}
+.feed.offline .who{background:none}
+.feed .offTag{position:absolute;left:11px;top:11px;z-index:4;padding:5px 10px;border-radius:999px;
+  background:rgba(5,4,10,.7);border:1px solid var(--stroke);font-size:10.5px;letter-spacing:1.2px;
+  font-weight:700;color:var(--muted)}
+.feed .ctl button.on{border-color:rgba(74,222,128,.45);color:#c8f7d8}
+.feed .ctl .nolink{display:inline-block;padding:7px 12px;border-radius:11px;font-size:11.5px;
+  background:rgba(5,4,10,.8);border:1px solid var(--stroke);color:var(--muted)}
+.feed .placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;
+  color:var(--muted);font-size:12.5px;line-height:1.6}
+.empty{text-align:center;padding:44px 20px;color:var(--muted);font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="gate" hidden style="max-width:400px;margin:10vh auto">
+    <header><div class="mark">👁</div><div><h1>ACE Watch</h1><div class="sub">your laptop camera, from here</div></div></header>
+    <div class="card stack">
+      <div><label class="lbl">Work email</label><input id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@company.com"></div>
+      <div><label class="lbl">Name</label><input id="loginName" autocomplete="name" placeholder="optional"></div>
+      <button class="primary" id="loginBtn">Continue</button>
+      <div id="loginErr" style="color:var(--red);font-size:12.5px;min-height:18px"></div>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <header>
+      <div class="mark">👁</div>
+      <div><h1>ACE Watch</h1><div class="sub" id="scopeLine">your camera</div></div>
+      <div class="spacer"></div>
+      <span class="chip"><i class="dot" id="liveDot"></i><span id="liveTxt">looking…</span></span>
+      <button class="ghost tiny" id="logoutBtn">Sign out</button>
+    </header>
+
+    <div class="feeds" id="feeds"></div>
+    <div class="empty" id="empty" hidden></div>
+
+    <div id="offCtl" hidden style="margin-top:14px;display:flex;gap:9px;flex-wrap:wrap">
+      <button class="primary" id="camOnBtn">Turn my laptop camera on</button>
+      <span class="note" id="camOnNote" style="align-self:center"></span>
+    </div>
+    <div class="note" style="margin-top:20px" id="footNote"></div>
+  </div>
+</div>
+
+<script type="module">
+const el = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const SKEY = "ace2.session";
+let SESSION = null;
+try{ SESSION = JSON.parse(localStorage.getItem(SKEY)||"null"); }catch(e){}
+const hdrs = () => SESSION ? {"X-Ace-Token":SESSION.token,"X-Ace-Agent":SESSION.agent_id} : {};
+
+async function api(path){
+  const r = await fetch(path,{headers:hdrs(),cache:"no-store"});
+  if(r.status===401){ SESSION=null; localStorage.removeItem(SKEY); gate(); throw new Error("signed out"); }
+  return {ok:r.ok, status:r.status, d: await r.json().catch(()=>({}))};
+}
+function gate(){ el("gate").hidden=false; el("app").hidden=true; }
+function app(){ el("gate").hidden=true; el("app").hidden=false; }
+
+el("loginBtn").onclick = async () => {
+  const email=el("loginEmail").value.trim(), name=el("loginName").value.trim();
+  const err=el("loginErr"); err.textContent="";
+  if(!email.includes("@")){ err.textContent="Enter a valid email."; return; }
+  el("loginBtn").disabled=true;
+  try{
+    const r=await fetch("/ace/login",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({email,name:name||email.split("@")[0],department:"tech"})});
+    const d=await r.json();
+    if(d.status==="pending"){ err.style.color="var(--amber)"; err.textContent=d.message||"Awaiting approval."; return; }
+    if(!d.token){ err.textContent=d.message||"Sign in failed."; return; }
+    SESSION={agent_id:d.agent_id,token:d.token,name:d.name||name,role:d.role};
+    localStorage.setItem(SKEY,JSON.stringify(SESSION));
+    boot();
+  }catch(e){ err.textContent="Could not reach ACE."; }
+  finally{ el("loginBtn").disabled=false; }
+};
+el("logoutBtn").onclick=()=>{ SESSION=null; localStorage.removeItem(SKEY); gate(); };
+
+/* ---------------------------------------------------------------------------
+   Frames are fetched as ordinary images with a cache-busting sequence, not held
+   open on a socket. A phone that locks, sleeps or loses signal simply resumes on
+   the next tick; a long-lived stream would have to be detected as dead and rebuilt,
+   which is more machinery than a 3fps view of a desk deserves.
+--------------------------------------------------------------------------- */
+let ADMIN=false, timer=0, known=new Map(), lastKey="";
+
+function cardId(email){ return "f_"+btoa(email).replace(/[^a-z0-9]/gi,""); }
+
+function feedCard(s){
+  const id = cardId(s.email);
+  const live = !!s.live;
+  return `<div class="feed${live?"":" offline"}" id="${id}">
+    <div class="placeholder" id="${id}_ph">${live
+      ? `connecting to ${esc(s.name||s.email)}'s camera…`
+      : (s.listening ? `camera off` : `laptop not running /jarvis`)}</div>
+    <img alt="" id="${id}_img">
+    ${live ? `<div class="liveTag"><i></i>LIVE</div>` : `<div class="offTag">OFF</div>`}
+    <div class="who">${esc(s.name||s.email)}<small>${esc(s.label||(live?"":"not streaming"))}</small></div>
+    <div class="ctl">${(!live && !s.listening)
+      ? `<span class="nolink">laptop not connected</span>`
+      : `<button class="tiny${live?"":" on"}" data-cam="${live?"off":"on"}" data-of="${esc(s.email)}"
+          ${pending.has(s.email) ? "disabled" : ""}>${pending.has(s.email)
+            ? (pending.get(s.email).want === "on" ? "Starting…" : "Stopping…")
+            : (live ? "Turn camera off" : "Turn camera on")}</button>`}</div>
+  </div>`;
+}
+
+/* ---------------------------------------------------------------------------
+   One streaming connection per feed, not a poll loop.
+
+   The first version asked "is there a new frame?" and then fetched it — two internet round trips
+   per picture, which capped a phone at roughly two frames a second no matter how fast the laptop
+   was sending. Now the server holds one multipart/x-mixed-replace response open and writes each
+   frame the moment it is published, so the only delay left is the network itself.
+
+   It is read with fetch + ReadableStream rather than pointed at with <img src>, because an <img>
+   sends no X-Ace-Token — that was why every frame came back 401 and the phone showed a broken
+   icon. Each part carries Content-Length, so frames are sliced out exactly instead of by scanning
+   for a boundary that could occur inside JPEG data.
+--------------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------------
+   The <img> IS the video player.
+
+   Two previous attempts failed on the actual device. Pointing <img src> at the frame endpoint
+   returned 401, because an <img> sends no X-Ace-Token. Reading the stream with fetch +
+   ReadableStream and parsing multipart in JavaScript failed on iOS Safari — the server log shows
+   it wrote 3-5 frames and Safari reported "Load failed", every time, on iPhone 18.7.
+
+   Every browser, Safari included, renders multipart/x-mixed-replace natively in an <img>. So the
+   browser does the decoding, and the only thing that had to be solved was the credential: a
+   short-lived viewing ticket, good for one camera for two minutes and nothing else. No parser, no
+   blob urls, no reconnect loop — and nothing left that can desynchronise.
+--------------------------------------------------------------------------- */
+const streams = new Map();   // email -> {img, ticketAt}
+
+function stopStream(email){
+  const st = streams.get(email);
+  if(st){ try{ st.img.removeAttribute("src"); }catch(e){} streams.delete(email); }
+}
+function stopAllStreams(){ for(const k of [...streams.keys()]) stopStream(k); }
+
+async function startStream(email, imgId, phId){
+  const img = el(imgId);
+  if(!img) return;
+  const have = streams.get(email);
+  // Tickets last two minutes; renew a little early so the picture never drops.
+  if(have && have.img === img && Date.now() - have.ticketAt < 100000) return;
+  try{
+    const r = await fetch("/ace/watch/ticket", {method:"POST",
+      headers:{...hdrs(),"Content-Type":"application/json"},
+      body: JSON.stringify(email === "me" ? {} : {of: email})});
+    if(!r.ok){
+      if(r.status === 401){ SESSION=null; localStorage.removeItem(SKEY); gate(); }
+      else report(`ticket ${r.status} for ${email}`, imgId, phId);
+      return;
+    }
+    const d = await r.json();
+    img.onload = () => { const ph = el(phId); if(ph) ph.hidden = true; };
+    img.onerror = () => report(`stream dropped for ${email}`, imgId, phId);
+    img.src = `/ace/watch/stream?t=${encodeURIComponent(d.ticket)}`;
+    streams.set(email, {img, ticketAt: Date.now()});
+  }catch(e){ report(`ticket ${email}: ${e.message}`, imgId, phId); }
+}
+
+/* Client-side faults go to the server log. A bug that only happens on someone else's phone is
+   otherwise invisible: the page shows a blank box and the server shows a healthy stream. */
+let reported = new Set();
+function report(msg, imgId, phId){
+  const ph = phId && el(phId);
+  if(ph){ ph.hidden = false; ph.textContent = msg; }
+  if(reported.has(msg)) return;                  // once per distinct fault, not per frame
+  reported.add(msg);
+  try{
+    fetch("/ace/watch/clienterror", {method:"POST", headers:{...hdrs(),"Content-Type":"application/json"},
+      body: JSON.stringify({message: msg, ua: navigator.userAgent.slice(0,160)})});
+  }catch(e){}
+}
+
+/* The roster is metadata only and changes rarely, so it is polled slowly. Pictures do not come
+   from here at all any more — each feed has its own open stream. */
+async function tick(){
+  try{
+    if(ADMIN){
+      const {ok,d} = await api("/ace/watch/sessions");
+      if(!ok) return;
+      const sessions = d.sessions||[];
+      const nLive = d.count || 0;
+      el("liveDot").className = "dot" + (nLive ? " on" : "");
+      el("liveTxt").textContent = nLive ? `${nLive} camera${nLive>1?"s":""} live` : "no cameras live";
+      // Keyed on email AND live state: a camera going on or off has to redraw its tile, and the
+      // earlier version only noticed accounts appearing or disappearing.
+      const key = sessions.map(s=>s.email+":"+(s.live?1:0)+":"+(s.listening?1:0)+":"+(pending.has(s.email)?1:0)).sort().join("|");
+      if(key !== lastKey){
+        lastKey = key;
+        for(const s of sessions) if(!s.live) stopStream(s.email);
+        for(const gone of [...known.keys()].filter(e=>!sessions.some(s=>s.email===e))) stopStream(gone);
+        known = new Map(sessions.map(s=>[s.email,s]));
+        el("feeds").innerHTML = sessions.map(feedCard).join("");
+      }
+      el("empty").hidden = sessions.length > 0;
+      el("offCtl").hidden = true;    // each tile now carries its own on/off button
+      if(!sessions.length) el("empty").innerHTML =
+        "Nobody has been approved on this ACE yet.";
+      paintPending(sessions);
+      for(const s of sessions) if(s.live) startStream(s.email, cardId(s.email)+"_img", cardId(s.email)+"_ph");
+    } else {
+      const {d} = await api("/ace/watch/status");
+      const live = !!d.live;
+      el("liveDot").className = "dot" + (live ? " on" : "");
+      el("liveTxt").textContent = live ? "live" : "not streaming";
+      el("empty").hidden = live;
+      if(!live){
+        stopAllStreams(); el("feeds").innerHTML = ""; known = new Map(); lastKey = "";
+        el("offCtl").hidden = false;
+        el("empty").innerHTML = "Your camera isn't streaming.<br>Open <b>/jarvis</b> on your laptop, start the camera, then switch on <b>Watch from my phone</b>.";
+      } else {
+        const me = {email:"me", name:SESSION.name||"Your laptop", label:d.label};
+        el("offCtl").hidden = true;
+        if(!el("feeds").firstElementChild){ el("feeds").innerHTML = feedCard(me); known = new Map([["me",me]]); }
+        const id = "f_"+btoa("me").replace(/[^a-z0-9]/gi,"");
+        startStream("me", id+"_img", id+"_ph");
+      }
+    }
+  }catch(e){ /* a dropped poll must never stop the loop */ }
+}
+
+/* Camera control. "off" reaches a streaming laptop within one frame, because the command rides
+   back in the response to a frame it was already sending. "on" has to wait for the console's slow
+   idle poll — a camera that is off is not publishing, so there is nothing to ride on. */
+async function control(of, camera, note){
+  try{
+    const r = await fetch("/ace/watch/control", {method:"POST",
+      headers:{...hdrs(),"Content-Type":"application/json"},
+      body: JSON.stringify(of ? {of, camera} : {camera})});
+    const d = await r.json().catch(()=>({}));
+    if(note) note.textContent = r.ok
+      ? (camera === "on" ? "Asked the laptop to turn its camera on — it can take a few seconds."
+                         : "Asked the laptop to turn its camera off.")
+      : (d.error || "That didn't work.");
+  }catch(e){ if(note) note.textContent = "Could not reach ACE."; }
+}
+
+/* Pending state lives here, keyed by account, and is cleared when the ROSTER says the camera
+   actually changed. The previous version restored the button's label on a six-second timer, which
+   fought the redraw: press "Turn camera off", the tile correctly became "Turn camera on", then the
+   timer put "Turn camera off" back on a camera that was already off. A button must never describe
+   a state the server has not confirmed. */
+const pending = new Map();   // email -> {want:"on"|"off", at}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-cam]");
+  if(!b) return;
+  // Logged so a dead button can never again look identical to a working one from the server side:
+  // the previous failure produced zero control requests and no error anywhere.
+  report(`camera ${b.dataset.cam} pressed for ${b.dataset.of || "me"}`);
+  const cmd = b.dataset.cam, of = b.dataset.of || "me";
+  pending.set(of, {want: cmd, at: Date.now()});
+  b.disabled = true;
+  b.textContent = cmd === "on" ? "Turning on…" : "Turning off…";
+  control(b.dataset.of || "", cmd, null);
+  tick();                       // ask the server straight away rather than waiting for the poll
+});
+
+// A pending command that the roster never confirms has failed — most often because the laptop's
+// console is closed, which is the one thing no button here can fix.
+function paintPending(sessions){
+  for(const s of sessions){
+    const p = pending.get(s.email);
+    if(!p) continue;
+    const isNow = s.live ? "on" : "off";
+    if(isNow === p.want){ pending.delete(s.email); continue; }
+    // Starting a camera is slow by nature: the console has to fetch a ~10MB hand model and then
+    // acquire the device, which measured about 30 seconds from cold on a real laptop. The first
+    // version gave up after 12 and printed "No response" over a command that was working — the
+    // camera came on shortly afterwards. Wait properly, and say what is happening meanwhile.
+    const waited = Date.now() - p.at;
+    const ph = el(cardId(s.email)+"_ph");
+    if(waited < 60000){
+      if(ph && p.want === "on"){
+        ph.hidden = false;
+        ph.textContent = `starting the camera… ${Math.round(waited/1000)}s (the first start loads a hand model, so it can take half a minute)`;
+      }
+      continue;
+    }
+    pending.delete(s.email);
+    if(ph){
+      ph.hidden = false;
+      ph.textContent = p.want === "on"
+        ? (s.listening ? "That laptop did not start its camera — check /jarvis on it."
+                       : "That laptop is not running /jarvis, so nothing here can start its camera.")
+        : "No response — that laptop may have gone offline.";
+    }
+  }
+}
+el("camOnBtn").onclick = () => control("", "on", el("camOnNote"));
+
+async function boot(){
+  if(!SESSION){ gate(); return; }
+  const me = await api("/ace/me").catch(()=>({ok:false}));
+  if(!me.ok){ gate(); return; }
+  app();
+  SESSION.email = (me.d && me.d.email) || SESSION.email;
+  ADMIN = (me.d && me.d.role) === "admin";
+  el("scopeLine").textContent = ADMIN ? "every live camera on this ACE" : "your camera";
+  el("footNote").innerHTML = ADMIN
+    ? "You're an admin, so you can see every camera that is currently streaming. People streaming are told this on their own screen. Nothing is recorded — frames live in memory only and vanish a few seconds after a laptop stops sending."
+    : "Only you can see your own camera here. Nothing is recorded — frames live in memory only and vanish a few seconds after your laptop stops sending.";
+  clearInterval(timer);
+  tick();
+  timer = setInterval(tick, 3000);
+}
+document.addEventListener("visibilitychange", () => {
+  // A backgrounded phone should not keep pulling frames it cannot display.
+  if(document.hidden){ clearInterval(timer); }
+  else if(SESSION){ clearInterval(timer); timer = setInterval(tick, 3000); tick(); }
+});
+boot();
+</script>
+<div class="mono" style="position:fixed;right:9px;bottom:6px;font-size:10px;color:rgba(139,130,160,.5);pointer-events:none">build __BUILD__</div>
+</body>
+</html>

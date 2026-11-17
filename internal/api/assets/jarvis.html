@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis Handoff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05040a; --card:rgba(255,255,255,.04); --stroke:rgba(255,255,255,.09);
+  --violet:#a855f7; --violet-2:#8b5cf6; --violet-3:#7c5cff; --magenta:#c026d3; --cyan:#22d3ee;
+  --text:#f4f0fd; --text-2:#b6adcf; --muted:#8b82a0;
+  --green:#4ade80; --amber:#fbbf24; --red:#fb7185;
+  --r-lg:30px; --r-md:20px; --r-sm:14px;
+}
+*{box-sizing:border-box}
+/* [hidden] must win. The browser's own rule is `[hidden]{display:none}`, which ANY class selector
+   outranks — and `.veil{display:grid}` did, so the "Start camera" panel stayed painted over the
+   orb after the camera had already started. Hiding an element is not the place for a specificity
+   puzzle. */
+[hidden]{display:none !important}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg); color:var(--text); overflow-x:hidden;
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif; -webkit-font-smoothing:antialiased;
+}
+canvas#stars{position:fixed; inset:0; z-index:0; pointer-events:none}
+body::after{
+  content:""; position:fixed; inset:0; z-index:1; pointer-events:none;
+  background:
+    radial-gradient(1100px 620px at 10% -10%, rgba(124,92,255,.22), transparent 60%),
+    radial-gradient(900px 560px at 95% 5%, rgba(192,38,211,.15), transparent 58%),
+    radial-gradient(800px 600px at 50% 110%, rgba(34,211,238,.10), transparent 62%);
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.wrap{position:relative; z-index:2; max-width:1240px; margin:0 auto; padding:22px 16px 90px}
+
+header.top{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:20px}
+.mark{width:42px;height:42px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;font-size:20px;
+  background:linear-gradient(135deg,var(--violet),var(--magenta)); box-shadow:0 10px 30px rgba(168,85,247,.38)}
+h1{margin:0;font-size:21px;letter-spacing:-.4px}
+.sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+  background:var(--card);border:1px solid var(--stroke);font-size:12.5px;color:var(--text-2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.dot.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+.dot.warn{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.dot.off{background:var(--red)}
+a.plain{color:var(--text-2);font-size:12.5px;text-decoration:none;border-bottom:1px dashed var(--stroke)}
+a.plain:hover{color:var(--text)}
+
+button{font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;border-radius:12px;
+  padding:11px 17px;border:1px solid rgba(168,85,247,.3);background:var(--card);color:var(--text);transition:.16s}
+button:hover:not(:disabled){background:rgba(168,85,247,.15);border-color:var(--violet)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:linear-gradient(135deg,var(--violet-3),var(--magenta));border-color:transparent}
+button.primary:hover:not(:disabled){filter:brightness(1.13)}
+button.ghost{border-color:var(--stroke);font-weight:500}
+button.tiny{padding:6px 11px;font-size:12px;border-radius:9px}
+input{font-family:inherit;font-size:14px;padding:12px 15px;border-radius:13px;width:100%;
+  background:rgba(0,0,0,.32);border:1px solid var(--stroke);color:var(--text);outline:none}
+input:focus{border-color:var(--violet)}
+label.lbl{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:7px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:940px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+  border:1px solid var(--stroke);border-radius:var(--r-md);padding:20px}
+.card h2{margin:0 0 5px;font-size:14px;letter-spacing:.2px}
+.card .hint{margin:0 0 15px;font-size:12.5px;color:var(--muted);line-height:1.6}
+.stack{display:grid;gap:14px}
+
+/* ---------- the stage ---------- */
+.stage{position:relative;border-radius:var(--r-lg);overflow:hidden;background:#070510;
+  border:1px solid var(--stroke);aspect-ratio:16/11;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.stage canvas#orb{position:absolute;inset:0;width:100%;height:100%}
+.stage video{position:absolute;right:14px;bottom:14px;width:150px;height:113px;object-fit:cover;
+  border-radius:12px;transform:scaleX(-1);border:1px solid var(--stroke);opacity:.92;z-index:3}
+.stage canvas#skel{position:absolute;right:14px;bottom:14px;width:150px;height:113px;
+  border-radius:12px;transform:scaleX(-1);z-index:4;pointer-events:none}
+.veil{position:absolute;inset:0;z-index:6;display:grid;place-items:center;text-align:center;padding:26px;
+  background:rgba(5,4,10,.86);backdrop-filter:blur(3px);font-size:13.5px;color:var(--text-2);line-height:1.65}
+.phase{position:absolute;left:18px;top:16px;z-index:5;font-size:11px;letter-spacing:1.6px;
+  text-transform:uppercase;color:var(--muted)}
+.phaseName{position:absolute;left:18px;top:32px;z-index:5;font-size:24px;font-weight:800;letter-spacing:-.6px}
+.gline{position:absolute;left:18px;bottom:18px;right:180px;z-index:5;font-size:12.5px;color:var(--text-2);line-height:1.6}
+/* A camera people forget is on is a different product from one they can see is on. This sits on the
+   stage itself, not in a status bar, and it pulses. */
+.streaming{position:absolute;right:16px;top:16px;z-index:8;display:flex;align-items:center;gap:8px;
+  padding:7px 13px;border-radius:999px;background:rgba(251,113,133,.14);
+  border:1px solid rgba(251,113,133,.5);font-size:10.5px;font-weight:800;letter-spacing:1.4px;color:#ffc9d2}
+.streaming i{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.banner{position:absolute;inset:auto 0 auto 0;top:38%;z-index:7;text-align:center;pointer-events:none;
+  animation:bpop .5s cubic-bezier(.2,1.3,.4,1)}
+.banner .btitle{font-size:34px;font-weight:800;letter-spacing:-1px;
+  background:linear-gradient(92deg,#c4b5fd,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 44px rgba(150,220,255,.35)}
+.banner .bbody{font-size:13.5px;color:var(--text-2);margin-top:7px}
+@keyframes bpop{from{opacity:0;transform:scale(.86) translateY(14px)}to{opacity:1;transform:none}}
+.banner.out{animation:bfade .7s forwards}
+@keyframes bfade{to{opacity:0;transform:scale(1.06) translateY(-10px)}}
+.meter{position:absolute;left:18px;top:70px;z-index:5;width:210px}
+.meter .bar{height:5px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.meter .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--violet));width:0;transition:width .09s linear}
+.meter .cap{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+
+/* ---------- readouts ---------- */
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:9px 0;border-bottom:1px solid var(--stroke)}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--muted)}
+.evt{font-size:12.5px;padding:9px 12px;border-radius:11px;background:rgba(0,0,0,.24);
+  border:1px solid var(--stroke);margin-bottom:7px;line-height:1.55}
+.evt.ok{border-color:rgba(74,222,128,.3)}
+.evt.no{border-color:rgba(251,113,133,.28)}
+.evt b{font-weight:600}
+.evt .t{color:var(--muted);font-size:11px;margin-right:7px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;
+  background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.3);margin-right:5px}
+
+/* ---------- tutorial ---------- */
+#tut{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(3,2,7,.9);backdrop-filter:blur(8px);padding:20px}
+#tut.open{display:grid}
+.tutbox{width:min(760px,100%);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+  border:1px solid var(--stroke);border-radius:var(--r-lg);padding:20px}
+.tutbox canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:var(--r-md);background:#06050c;display:block;border:1px solid var(--stroke)}
+.tutrow{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.tutrow .spacer{flex:1}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+
+  <div id="gate" hidden style="max-width:430px;margin:12vh auto">
+    <header class="top"><div class="mark">✋</div><div><h1>Jarvis Handoff</h1><div class="sub">ACE 2.0</div></div></header>
+    <div class="card"><h2>Sign in</h2>
+      <p class="hint">Same account as the ACE console. Whichever agent is signed in on <i>this</i> machine is the one that gives or receives.</p>
+      <div class="stack">
+        <div><label class="lbl">Work email</label><input id="loginEmail" type="email" placeholder="you@company.com"></div>
+        <div><label class="lbl">Name</label><input id="loginName" placeholder="optional"></div>
+        <button class="primary" id="loginBtn">Continue</button>
+      </div>
+      <div id="loginErr" style="color:var(--red);font-size:12.5px;min-height:18px;margin-top:9px"></div>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="mark">✋</div>
+      <div><h1>Jarvis Handoff</h1><div class="sub">Pinch and pull to lift knowledge · open your palm on the other laptop to give it</div></div>
+      <div class="spacer"></div>
+      <span class="chip"><i class="dot" id="camDot"></i><span id="camTxt">camera off</span></span>
+      <span class="chip"><i class="dot on"></i><span id="meTxt">—</span></span>
+      <button class="ghost tiny" id="watchBtn" disabled title="Send a few frames a second to your phone">📱 Watch from my phone</button>
+      <button class="ghost tiny" id="tutBtn">Tutorial</button>
+      <a class="plain" href="/voice">Voice</a>
+      <a class="plain" href="/palm">Enrol a hand</a>
+    </header>
+
+    <div class="grid">
+      <div class="stack">
+        <div class="card" style="padding:14px">
+          <div class="stage" id="stage">
+            <canvas id="orb"></canvas>
+            <video id="vid" playsinline muted></video>
+            <canvas id="skel" width="300" height="226"></canvas>
+            <div class="banner" id="banner" hidden><div class="btitle" id="bTitle"></div><div class="bbody" id="bBody"></div></div>
+            <div class="streaming" id="streaming" hidden><i></i><span id="streamTxt">STREAMING TO YOUR PHONE</span></div>
+            <div class="phase">state</div>
+            <div class="phaseName" id="phaseName">idle</div>
+            <div class="meter" id="meterBox" hidden>
+              <div class="cap" id="meterCap">pull</div>
+              <div class="bar"><i id="meterFill"></i></div>
+            </div>
+            <div class="gline" id="gline">Start the camera, then hold your enrolled hand up.</div>
+            <div class="gline mono" id="qline" style="bottom:auto;top:calc(100% - 58px);font-size:11px;color:var(--muted)"></div>
+            <div class="veil" id="veil">
+              <div>
+                <div style="font-size:16px;color:var(--text);font-weight:700;margin-bottom:9px">Jarvis needs your camera</div>
+                <div style="max-width:380px;margin:0 auto 18px">Your hand is both the controller and the key. Enrol it first at <a class="plain" href="/palm">/palm</a> if you haven't.</div>
+                <button class="primary" id="startBtn">Start camera</button>
+                <div class="hint" id="loadNote" style="margin-top:13px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <h2>What are you handing over?</h2>
+          <p class="hint">A topic. Jarvis packs what <b>your</b> agent knows about it — your commits, your agent's memory, summaries of modules you own, related notes — and nothing of anyone else's.</p>
+          <div class="stack">
+            <input id="topic" placeholder="e.g. incentive reserve lifecycle">
+            <div class="kv"><span>your agent</span><b id="whoAgent">—</b></div>
+            <div class="kv"><span>your hand</span><b id="whoHand">not seen</b></div>
+            <div class="kv"><span>carrying</span><b id="carrying">nothing</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Gestures</h2>
+          <div class="stack" style="gap:10px">
+            <div class="evt"><span class="pill">1</span><b>Show your open palm</b> for a moment — that is the pose you enrolled in, and it is what identifies you — then <b>pinch and pull</b>: thumb to index finger, and draw your hand back. The capsule lifts out of the orb.</div>
+            <div class="evt"><span class="pill">2</span><b>Open your palm</b> on the other laptop, flat to the lens, and hold. The capsule drops into that agent.</div>
+          </div>
+          <div class="hint" style="margin-top:12px">Both machines open this same page. The capsule lives on the server for <b id="ttlTxt">3 minutes</b> — long enough to walk across the room.</div>
+        </div>
+
+        <div class="card">
+          <h2>Live</h2>
+          <div id="log"><div class="evt">Nothing yet.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ---------------- tutorial ---------------- -->
+<div id="tut">
+  <div class="tutbox">
+    <canvas id="tutc" width="1280" height="720"></canvas>
+    <div class="tutrow">
+      <button class="primary" id="tutPlay">Play</button>
+      <button class="ghost" id="tutRec">Record to video</button>
+      <span class="hint" id="tutNote" style="margin:0"></span>
+      <div class="spacer"></div>
+      <button class="ghost" id="tutClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import {FilesetResolver, HandLandmarker} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const el = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const f2 = n => (n==null||!isFinite(n)) ? "—" : n.toFixed(2);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+/* ============================ session — ACE's own ============================ */
+const SKEY = "ace2.session";
+let SESSION = null;
+try{ SESSION = JSON.parse(localStorage.getItem(SKEY)||"null"); }catch(e){}
+function hdrs(extra){ const h = extra?{...extra}:{}; if(SESSION){ h["X-Ace-Token"]=SESSION.token; h["X-Ace-Agent"]=SESSION.agent_id; } return h; }
+async function api(path, body){
+  const r = await fetch(path, body===undefined ? {headers:hdrs()}
+    : {method:"POST", headers:hdrs({"Content-Type":"application/json"}), body:JSON.stringify(body)});
+  const d = await r.json().catch(()=>({}));
+  if(r.status===401){ SESSION=null; localStorage.removeItem(SKEY); showGate(); throw new Error("signed out"); }
+  return {ok:r.ok, status:r.status, d};
+}
+function showGate(){ el("gate").hidden=false; el("app").hidden=true; }
+function showApp(){ el("gate").hidden=true; el("app").hidden=false; }
+
+el("loginBtn").onclick = async () => {
+  const email = el("loginEmail").value.trim(), name = el("loginName").value.trim();
+  const err = el("loginErr"); err.textContent="";
+  if(!email.includes("@")){ err.textContent="Enter a valid email."; return; }
+  el("loginBtn").disabled=true;
+  try{
+    const r = await fetch("/ace/login",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({email,name:name||email.split("@")[0],department:"tech"})});
+    const d = await r.json();
+    if(d.status==="pending"){ err.style.color="var(--amber)"; err.textContent=d.message||"Awaiting admin approval."; return; }
+    if(!d.token){ err.textContent=d.message||"Sign in failed."; return; }
+    SESSION={agent_id:d.agent_id,token:d.token,name:d.name||name};
+    localStorage.setItem(SKEY,JSON.stringify(SESSION));
+    boot();
+  }catch(e){ err.textContent="Could not reach ACE."; }
+  finally{ el("loginBtn").disabled=false; }
+};
+
+/* ============================ starfield ============================ */
+(function stars(){
+  const cv=el("stars"), c=cv.getContext("2d"); let pts=[];
+  function size(){ cv.width=innerWidth*devicePixelRatio; cv.height=innerHeight*devicePixelRatio;
+    pts = Array.from({length:Math.min(320,Math.round(innerWidth*innerHeight/7000))},()=>({
+      x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.3+.25,
+      a:Math.random()*.6+.15,s:Math.random()*.16+.02}));
+  }
+  size(); addEventListener("resize",size);
+  (function tick(){
+    c.clearRect(0,0,cv.width,cv.height);
+    for(const p of pts){ p.y+=p.s; if(p.y>cv.height) p.y=0;
+      c.globalAlpha=p.a; c.fillStyle="#cbb9ff"; c.beginPath(); c.arc(p.x,p.y,p.r,0,7); c.fill(); }
+    c.globalAlpha=1; requestAnimationFrame(tick);
+  })();
+})();
+
+/* ============================ the orb ============================
+   A lit particle sphere, not a wireframe: fibonacci-distributed points, rotated in 3D and
+   projected, sized and coloured by depth so the front reads warm and the back cold. State drives
+   it — calm when idle, drawn inward and tense while a capsule is being pulled out, hollow while
+   the knowledge is away, and it swallows the capsule on arrival. */
+const Orb = (() => {
+  const cv = el("orb"), c = cv.getContext("2d");
+  const N = 520, pts = [];
+  for(let i=0;i<N;i++){
+    const y = 1 - (i/(N-1))*2, r = Math.sqrt(Math.max(0,1-y*y));
+    const th = i*Math.PI*(3-Math.sqrt(5));
+    pts.push({x:Math.cos(th)*r, y, z:Math.sin(th)*r, tw:Math.random()*6.283});
+  }
+  let W=0,H=0,rot=0,t=0;
+  // shards are the capsule: they leave the orb on a pull and travel with the hand
+  let shards=[], flash=0, ring=0, drain=0;
+  let inbound=[], absorb=0;        // the arrival: knowledge converging INTO this orb
+  const S = {phase:"idle", pull:0, hand:null, carry:false, target:{x:0,y:0}};
+
+  function size(){
+    const r = cv.getBoundingClientRect();
+    W = cv.width = Math.max(320, r.width*devicePixelRatio);
+    H = cv.height = Math.max(240, r.height*devicePixelRatio);
+  }
+  size(); addEventListener("resize", size);
+  const ro = new ResizeObserver(size); ro.observe(cv);
+
+  function spawnShards(n){
+    shards = [];
+    for(let i=0;i<n;i++){
+      const a = Math.random()*6.283, r = Math.random()*.6+.3;
+      shards.push({a, r, sp:Math.random()*.05+.02, life:1, sz:Math.random()*2.4+1.2, drift:Math.random()*.6+.2});
+    }
+    flash = 1; ring = 1;
+  }
+  function swallow(){ flash = 1; ring = 1; shards = []; drain = 0; }
+
+  // The arrival was the weakest moment in the whole flow: the receiving machine never called
+  // lift(), so it had no shards to absorb and land() did nothing but flash. Knowledge arriving is
+  // the payoff of the entire gesture — it gets its own animation, streaming in from where the hand
+  // is and collapsing into the core.
+  function receive(n){
+    inbound = [];
+    for(let i=0;i<Math.max(18,Math.min(64,n*8));i++){
+      const a = Math.random()*6.283;
+      inbound.push({
+        a, r: 1.0 + Math.random()*0.7,      // starts outside the orb
+        sp: 0.010 + Math.random()*0.014,    // how fast it falls inward
+        sz: Math.random()*2.6+1.3,
+        wob: Math.random()*6.283,
+        done: false
+      });
+    }
+    absorb = 1; flash = 1; ring = 1;
+  }
+
+  function draw(){
+    t += 0.016;
+    const cx=W/2, cy=H/2, R=Math.min(W,H)*0.28;
+    c.clearRect(0,0,W,H);
+
+    // tension: the sphere contracts as the pull builds, and hollows out while away
+    const tense = S.phase==="pulling" ? S.pull : 0;
+    const hollow = S.carry ? 1 : 0;
+    drain = drain + ((hollow?1:0) - drain)*0.05;
+    rot += 0.0026 + tense*0.01;
+    const squeeze = 1 - tense*0.16 - drain*0.10;
+
+    // halo
+    const g = c.createRadialGradient(cx,cy,R*0.2,cx,cy,R*2.5);
+    g.addColorStop(0, `rgba(168,85,247,${0.20+tense*0.22+flash*0.3})`);
+    g.addColorStop(.45,`rgba(124,92,255,${0.09+tense*0.10})`);
+    g.addColorStop(1,"rgba(0,0,0,0)");
+    c.fillStyle=g; c.fillRect(0,0,W,H);
+
+    const sy=Math.sin(rot), cyr=Math.cos(rot), s2=Math.sin(rot*0.6), c2=Math.cos(rot*0.6);
+    const drawn=[];
+    for(const p of pts){
+      let x=p.x*cyr - p.z*sy, z=p.x*sy + p.z*cyr, y=p.y;
+      const y2=y*c2 - z*s2; z = y*s2 + z*c2; y=y2;
+      const persp = 1/(1.9 - z*0.55);
+      drawn.push({sx:cx + x*R*squeeze*persp*1.9, sy:cy + y*R*squeeze*persp*1.9, z, persp, tw:p.tw});
+    }
+    drawn.sort((a,b)=>a.z-b.z);
+    for(const p of drawn){
+      const near=(p.z+1)/2;
+      const tw=0.72+0.28*Math.sin(t*2.1+p.tw);
+      const alpha=(0.16+near*0.74)*tw*(1-drain*0.45);
+      const sz=(0.7+near*2.0)*devicePixelRatio*(1+tense*0.35);
+      const hue = 268 + near*38 - tense*26;
+      c.beginPath(); c.arc(p.sx,p.sy,sz,0,7);
+      c.fillStyle=`hsla(${hue} 92% ${52+near*24}% / ${alpha})`;
+      c.shadowBlur = near>0.72 ? 14*devicePixelRatio : 0;
+      c.shadowColor = "rgba(190,130,255,.75)";
+      c.fill();
+    }
+    c.shadowBlur=0;
+
+    // scan sweep
+    const sw=(t*0.22)%1, syy=cy-R*1.5+sw*R*3;
+    const lg=c.createLinearGradient(0,syy-18*devicePixelRatio,0,syy+18*devicePixelRatio);
+    lg.addColorStop(0,"rgba(34,211,238,0)"); lg.addColorStop(.5,"rgba(34,211,238,.12)"); lg.addColorStop(1,"rgba(34,211,238,0)");
+    c.fillStyle=lg; c.fillRect(cx-R*1.7,syy-18*devicePixelRatio,R*3.4,36*devicePixelRatio);
+
+    // shockwave on a lift or an arrival
+    if(ring>0){
+      ring-=0.018;
+      const rr=R*(1.0+(1-ring)*2.2);
+      c.beginPath(); c.arc(cx,cy,rr,0,7);
+      c.strokeStyle=`rgba(216,180,254,${ring*0.5})`; c.lineWidth=2.4*devicePixelRatio; c.stroke();
+    }
+    if(flash>0) flash-=0.035;
+
+    // arrival: particles spiral inward and are swallowed by the core
+    if(inbound.length){
+      let alive=0;
+      for(const p of inbound){
+        if(p.done) continue;
+        alive++;
+        p.r -= p.sp; p.a += 0.045;
+        if(p.r <= 0.06){ p.done = true; flash = Math.min(1, flash+0.05); continue; }
+        const rr = R*p.r*2.0, wob = Math.sin(t*3+p.wob)*0.05;
+        const x = cx + Math.cos(p.a+wob)*rr*1.15, y = cy + Math.sin(p.a+wob)*rr*0.8;
+        c.beginPath(); c.arc(x,y,p.sz*devicePixelRatio,0,7);
+        c.fillStyle = `hsla(${188+Math.sin(p.a)*40} 95% 72% / ${clamp(1-p.r*0.5,0.2,1)})`;
+        c.shadowBlur = 16*devicePixelRatio; c.shadowColor="rgba(120,230,255,.95)";
+        c.fill();
+        // a trail back out, so the direction of travel is unmistakable
+        const rr2 = R*(p.r+0.10)*2.0;
+        c.beginPath();
+        c.moveTo(cx+Math.cos(p.a+wob)*rr2*1.15, cy+Math.sin(p.a+wob)*rr2*0.8);
+        c.lineTo(x,y);
+        c.strokeStyle=`rgba(120,230,255,${clamp(0.5-p.r*0.25,0,.5)})`;
+        c.lineWidth=1.4*devicePixelRatio; c.stroke();
+      }
+      c.shadowBlur=0;
+      if(!alive){ inbound=[]; ring=1; flash=1; }
+      absorb = Math.max(0, absorb-0.004);
+      // the core swells as it takes the knowledge in
+      const swell = R*(0.28 + (1-absorb)*0.10);
+      c.beginPath(); c.arc(cx,cy,swell,0,7);
+      c.fillStyle=`rgba(190,240,255,${0.05+absorb*0.10})`; c.fill();
+    }
+
+    // the capsule: shards orbiting the hand, tethered back to the orb
+    if(shards.length){
+      const hx = S.target.x*W, hy = S.target.y*H;
+      c.beginPath(); c.moveTo(cx,cy);
+      c.quadraticCurveTo((cx+hx)/2, (cy+hy)/2 - H*0.12, hx, hy);
+      c.strokeStyle="rgba(168,85,247,.22)"; c.lineWidth=1.6*devicePixelRatio; c.stroke();
+      for(const sh of shards){
+        sh.a += sh.sp;
+        const rr = R*0.42*sh.r*(0.7+0.3*Math.sin(t*1.7+sh.a));
+        const x = hx + Math.cos(sh.a)*rr*1.25, y = hy + Math.sin(sh.a)*rr*0.8;
+        c.beginPath(); c.arc(x,y,sh.sz*devicePixelRatio,0,7);
+        c.fillStyle=`hsla(${290+Math.sin(sh.a)*24} 95% 72% / .92)`;
+        c.shadowBlur=12*devicePixelRatio; c.shadowColor="rgba(216,180,254,.9)"; c.fill();
+      }
+      c.shadowBlur=0;
+      // the core of the carried capsule
+      c.beginPath(); c.arc(hx,hy,7*devicePixelRatio,0,7);
+      c.fillStyle="rgba(244,240,253,.95)"; c.shadowBlur=26*devicePixelRatio;
+      c.shadowColor="rgba(216,180,254,1)"; c.fill(); c.shadowBlur=0;
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+  return {
+    set(phase){ S.phase=phase; },
+    pull(v){ S.pull=clamp(v,0,1); },
+    at(x,y){ S.target.x=x; S.target.y=y; },
+    lift(){ S.carry=true; spawnShards(26); },
+    land(){ S.carry=false; swallow(); },
+    receive(n){ S.carry=false; shards=[]; receive(n||4); },
+    clear(){ S.carry=false; shards=[]; }
+  };
+})();
+
+/* ============================ hand tracking ============================ */
+const HAND_CONNECTIONS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let landmarker=null, running=false, CFG={ttl:180};
+
+el("startBtn").onclick = async () => {
+  el("startBtn").disabled=true;
+  try{
+    el("loadNote").textContent="Loading the hand model (~10 MB, first time only)…";
+    const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    landmarker = await HandLandmarker.createFromOptions(vision,{
+      baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},
+      numHands:1, runningMode:"VIDEO",
+      minHandDetectionConfidence:0.4, minHandPresenceConfidence:0.4, minTrackingConfidence:0.4});
+    const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:"user"}});
+    const v=el("vid"); v.srcObject=stream; await v.play();
+    el("loadNote").textContent=""; el("veil").hidden=true; el("watchBtn").disabled=false;
+    el("camDot").className="dot on"; el("camTxt").textContent="tracking";
+    running=true; requestAnimationFrame(tick);
+  }catch(e){
+    el("loadNote").innerHTML=`<span style="color:var(--red)">${esc(e.message||"camera blocked")}</span><br>The camera needs HTTPS or localhost.`;
+    el("startBtn").disabled=false;
+  }
+};
+
+/* --- gesture recognition ---------------------------------------------------
+   Two gestures, deliberately different in kind so they cannot be confused:
+   PINCH-PULL is a transition (thumb to index, then the hand recedes), OPEN-PALM is a
+   sustained pose. A pose and a transition do not alias into each other the way two
+   poses would. */
+const G = {
+  pinching:false, pinchAt:0, scaleAtPinch:0, pull:0, fired:false,
+  openSince:0, lastTry:0, carrying:false,
+  // The last frame that looked like the hand people ENROL with: open, flat to the lens, steady.
+  // Identity is taken from this, never from the pinching frame.
+  clean:null, cleanAt:0
+};
+
+/* Why identity comes from a stored frame rather than the live one.
+   /palm enrols under strict gates — fingers straight, palm facing the lens, hand still. The
+   biometric's denominators are therefore calibrated on THAT pose. A pinch is the opposite pose:
+   the index finger is curled towards the thumb and partly occludes it, and MediaPipe's depth
+   estimate for an occluded finger degrades sharply. Scoring a pinching hand against an open-palm
+   enrolment is train/serve skew, and it is what refused a real user's own hand at 2.28–3.20.
+   So the pinch-pull TRIGGERS the transfer; the open palm a moment earlier proves who you are. */
+const CLEAN_MAX_AGE = 6000;   // ms — older than this and the hand may have changed hands entirely
+const dist2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+function classify(lm){
+  const scale = dist2(lm[0],lm[9]) || 1e-4;
+  const pinch = dist2(lm[4],lm[8])/scale;
+  const reach = [8,12,16,20].reduce((s,t)=>s+dist2(lm[0],lm[t]),0)/4/scale;
+  const spread = dist2(lm[8],lm[20])/scale;
+  return {scale, pinch, reach, spread,
+    isPinch: pinch < 0.55,
+    isOpen:  reach > 1.95 && pinch > 0.95 && spread > 0.85};
+}
+
+let lastTS=-1;
+function tick(){
+  if(!running) return;
+  const v=el("vid");
+  if(v.readyState>=2){
+    const ts=performance.now();
+    if(ts>lastTS){
+      lastTS=ts;
+      const res=landmarker.detectForVideo(v,ts);
+      const lm=res.landmarks&&res.landmarks[0];
+      const world=res.worldLandmarks&&res.worldLandmarks[0];
+      if(lm&&world){ onHand(lm,world,ts); } else { onNoHand(); }
+      drawSkeleton(lm);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+function onNoHand(){
+  el("whoHand").textContent="not seen";
+  G.pinching=false; G.pull=0; G.fired=false; G.openSince=0;
+  Orb.pull(0);
+  if(!G.carrying){ setPhase("idle","Hold your hand up, palm to the lens."); Orb.set("idle"); }
+  el("meterBox").hidden=true;
+}
+
+function onHand(lm,world,ts){
+  const q=classify(lm);
+  // Keep the BEST recent non-pinching frame, rather than demanding a frame that passes a strict
+  // open-palm test. The strict version was the first attempt and it was wrong in practice: `reach`
+  // for a normally-open hand lands around 2.0, so a >2.0 gate sat exactly on the boundary and
+  // rejected most real frames. The user could not get past it. What identity actually needs is
+  // "not mid-pinch, fully in frame, fingers not curled" — and of those, the most open one seen
+  // recently. Ranking beats a threshold whenever the threshold has to sit near the typical value.
+  const inFrame = lm.every(p=>p.x>.02&&p.x<.98&&p.y>.02&&p.y<.98);
+  const usable  = !q.isPinch && inFrame && q.reach > 1.65;
+  if(usable && (!G.clean || ts-G.clean.at > 2500 || q.reach >= G.clean.reach)){
+    G.clean = {world, at:ts, reach:q.reach};
+  }
+  el("qline").textContent = `reach ${q.reach.toFixed(2)} · pinch ${q.pinch.toFixed(2)} · ` +
+    (G.clean ? `identity frame ${((ts-G.clean.at)/1000).toFixed(1)}s old (reach ${G.clean.reach.toFixed(2)})`
+             : "no identity frame yet");
+  // the orb tracks the hand, mirrored so moving right moves right
+  Orb.at(1-lm[9].x, lm[9].y);
+  const fresh = G.clean && ts-G.clean.at < CLEAN_MAX_AGE;
+  el("whoHand").textContent = (q.isPinch ? "pinching" : q.isOpen ? "open palm" : "held")
+    + (fresh ? " · identity held" : " · open your hand");
+
+  /* ---- gesture 1: pinch, then pull back ---- */
+  if(q.isPinch && !G.pinching){
+    G.pinching=true; G.pinchAt=ts; G.scaleAtPinch=q.scale; G.pull=0; G.fired=false;
+  } else if(!q.isPinch && G.pinching){
+    G.pinching=false; G.pull=0; G.fired=false; Orb.pull(0);
+  }
+  // A machine with an empty topic box is a RECEIVER. Arming the pull there is what produced
+  // "type what you want to hand over first" when someone opened their palm to collect: raising a
+  // hand passes through a pinch-like pose for a few frames, and if the hand also moves away from
+  // the lens in those frames the pull completes and fires a grab nobody asked for.
+  const armed = el("topic").value.trim().length > 0;
+  if(G.pinching && !G.carrying && armed){
+    // the hand receding from the lens shrinks its apparent scale; that IS the pull
+    // A pinch has to be deliberate before it can start lifting anything. Without this floor, the
+    // half-second of accidental thumb-to-index contact while raising a hand was enough to complete
+    // a pull, because a hand moving away from the lens in those same frames supplies the shrink.
+    const settled = ts - G.pinchAt > 260;
+    const shrink = settled ? 1 - (q.scale / (G.scaleAtPinch||q.scale)) : 0;
+    const held   = settled ? (ts - G.pinchAt - 260) / 1400 : 0;   // holding the pinch also works
+    G.pull = clamp(Math.max(shrink/0.20, held), 0, 1);
+    Orb.pull(G.pull); Orb.set("pulling");
+    setPhase("lifting","Keep pinching and draw your hand back…");
+    meter("pull", G.pull);
+    if(G.pull>=1 && !G.fired){
+      G.fired=true;
+      // Prefer the open-palm frame; fall back to the live pinching one rather than refusing.
+      // A refusal leaves the person with nothing to act on, and a pinch frame at least produces a
+      // real distance we can both read — which is more useful than a dead end.
+      const fresh = G.clean && ts-G.clean.at < CLEAN_MAX_AGE;
+      doGrab(fresh ? G.clean.world : world, fresh);
+    }
+    return;
+  }
+
+  /* ---- gesture 2: open palm, held ---- */
+  if(q.isOpen){
+    if(!G.openSince) G.openSince=ts;
+    const held=(ts-G.openSince)/900;
+    meter(G.carrying ? "giving" : "receiving", clamp(held,0,1));
+    setPhase(G.carrying?"giving":"listening", G.carrying
+      ? "Hold your palm open — the capsule is dropping in."
+      : "Palm open: checking whether anything was handed to you…");
+    if(held>=1 && ts-G.lastTry>2600){ G.lastTry=ts; G.openSince=0; doRelease(world); }
+  }else{
+    G.openSince=0;
+    if(!G.pinching && !G.carrying){ setPhase("ready","Pinch your thumb and index finger to lift a topic."); el("meterBox").hidden=true; }
+    else if(G.carrying){ setPhase("carrying","Walk to the other laptop, then open your palm."); el("meterBox").hidden=true; }
+    else if(!armed){ setPhase("receiving","Nothing typed here, so this machine is receiving. Open your palm to collect."); el("meterBox").hidden=true; }
+  }
+}
+
+let bannerT=0;
+function banner(title, body, ms){
+  const b=el("banner");
+  el("bTitle").textContent=title; el("bBody").textContent=body||"";
+  b.hidden=false; b.classList.remove("out");
+  clearTimeout(bannerT);
+  bannerT=setTimeout(()=>{ b.classList.add("out"); setTimeout(()=>{ b.hidden=true; }, 700); }, ms||3400);
+}
+function meter(cap,v){ el("meterBox").hidden=false; el("meterCap").textContent=cap; el("meterFill").style.width=(v*100)+"%"; }
+function setPhase(name,line){ el("phaseName").textContent=name; el("gline").textContent=line; }
+
+function drawSkeleton(lm){
+  const cv=el("skel"), c=cv.getContext("2d");
+  c.clearRect(0,0,cv.width,cv.height);
+  if(!lm) return;
+  const X=p=>p.x*cv.width, Y=p=>p.y*cv.height;
+  c.lineWidth=2.4; c.strokeStyle="rgba(168,85,247,.85)";
+  for(const [a,b] of HAND_CONNECTIONS){ c.beginPath(); c.moveTo(X(lm[a]),Y(lm[a])); c.lineTo(X(lm[b]),Y(lm[b])); c.stroke(); }
+  c.fillStyle="#f4f0fd";
+  for(const p of lm){ c.beginPath(); c.arc(X(p),Y(p),2.6,0,7); c.fill(); }
+}
+
+const triples = w => w.map(p=>[p.x,p.y,p.z]);
+
+/* ============================ watch: this camera, on your phone ============================
+   The camera is already open for hand tracking, so this is one extra frame grab — but a camera
+   feed leaving the machine is not a small thing. It is off until switched on, it says so on the
+   stage for as long as it runs, and it stops the moment the page is closed. */
+const Watch = (() => {
+  let on=false, fails=0, inflight=0, quality=0.6, width=640, stop_=false;
+  const cv=document.createElement("canvas");
+  let isAdminView=false;
+
+  /* Self-clocking, not a fixed interval.
+
+     A setInterval of 330ms sent at most three frames a second — and a laptop in India talking to a
+     server in Stockholm needs ~200ms per POST, so the interval was competing with the round trip
+     rather than adapting to it. Here the next capture is queued the moment the previous POST is
+     accepted, with a second one allowed in flight so the link is never idle while the server
+     replies. The frame rate then settles at whatever the network can actually carry.
+
+     Quality and width adapt the same way: if a POST takes long, the next frame is smaller. It is
+     better to see the room at 12fps slightly softer than at 2fps sharp. */
+  async function send(){
+    if(stop_ || !on) return;
+    const v=el("vid");
+    if(!running || !v || v.readyState<2 || inflight>=2){
+      if(on) setTimeout(send, 60);
+      return;
+    }
+    inflight++;
+    const t0=performance.now();
+    try{
+      const h=Math.round(width*(v.videoHeight||480)/(v.videoWidth||640));
+      cv.width=width; cv.height=h;
+      cv.getContext("2d").drawImage(v,0,0,width,h);
+      const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",quality));
+      if(blob){
+        const r=await fetch("/ace/watch/publish?label="+encodeURIComponent(navigator.platform||"laptop"),
+          {method:"POST", headers:hdrs({"Content-Type":"image/jpeg"}), body:blob});
+        if(!r.ok){ if(++fails>=5){ logEvt("Stopped sending to your phone — the server refused the frames.","no"); stop(); } }
+        else {
+          fails=0;
+          // A command rides back in the publish response, so a remote "off" acts within one frame
+          // rather than waiting for a poll.
+          const d = await r.json().catch(()=>({}));
+          if(d && d.camera) applyCommand(d.camera);
+        }
+      }
+      const ms=performance.now()-t0;
+      // adapt: a slow leg means smaller frames, a fast one earns the detail back
+      if(ms > 400 && width > 400){ width = 480; quality = 0.5; }
+      else if(ms < 160 && width < 800){ width = 800; quality = 0.65; }
+      else if(ms < 260){ width = 640; quality = 0.6; }
+      el("streamTxt").textContent = (isAdminView ? "STREAMING · VISIBLE TO ADMINS" : "STREAMING TO YOUR PHONE")
+        + ` · ${Math.round(1000/Math.max(ms,1))}/s`;
+    }catch(e){ if(++fails>=8) stop(); }
+    inflight--;
+    if(on) send();                      // immediately: the link decides the rate, not a timer
+  }
+  function start(){
+    if(on || !running) return;
+    on=true; stop_=false; fails=0;
+    el("streaming").hidden=false;
+    el("streamTxt").textContent = isAdminView ? "STREAMING · VISIBLE TO ADMINS" : "STREAMING TO YOUR PHONE";
+    el("watchBtn").textContent="📱 Stop streaming";
+    el("watchBtn").style.borderColor="rgba(251,113,133,.5)";
+    send(); send();                     // two in flight, so the uplink is never waiting on a reply
+    logEvt(`Streaming this camera. Open <b>/watch</b> on your phone with the same account.`+
+      (isAdminView ? " An ACE admin can also see it." : ""),"ok");
+  }
+  function stop(){
+    if(!on) return;
+    on=false; stop_=true;
+    el("streaming").hidden=true;
+    el("watchBtn").textContent="📱 Watch from my phone";
+    el("watchBtn").style.borderColor="";
+    // tell the server at once rather than leaving the last frame to go stale on its own
+    fetch("/ace/watch/stop",{method:"POST",headers:hdrs()}).catch(()=>{});
+    logEvt("Stopped streaming.","");
+  }
+  // A page that goes away must not leave a feed that looks live.
+  addEventListener("pagehide", () => { if(on) navigator.sendBeacon?.("/ace/watch/stop"); });
+  addEventListener("beforeunload", () => { if(on) stop(); });
+  return {toggle(){ on?stop():start(); }, start, stop, setAdmin(v){ isAdminView=v; }, isOn(){ return on; }};
+})();
+el("watchBtn").onclick = () => Watch.toggle();
+
+/* Remote camera control from /watch.
+   "off" releases the camera device itself — tracks stopped, indicator light out — not merely the
+   streaming. Someone pressing "off" on their phone means the camera, not the feature. */
+async function applyCommand(cmd){
+  if(cmd === "off"){
+    if(running){ Watch.stop(); stopCamera(); logEvt("Camera turned <b>off</b> from /watch.",""); }
+    else Watch.stop();                     // already off; make sure nothing is still publishing
+  } else if(cmd === "on"){
+    // Not gated on `!running`: the camera can be on for gestures while nothing is being sent, and
+    // an "on" pressed in that state must still start the feed — otherwise the button looks dead.
+    if(!running){
+      logEvt("Camera turned <b>on</b> from /watch.","");
+      await el("startBtn").onclick();
+    }
+    if(running && !Watch.isOn()) Watch.start();
+  }
+}
+
+function stopCamera(){
+  running=false;
+  const v=el("vid");
+  try{ v.srcObject && v.srcObject.getTracks().forEach(t=>t.stop()); }catch(e){}
+  v.srcObject=null;
+  el("veil").hidden=false; el("startBtn").disabled=false; el("watchBtn").disabled=true;
+  el("camDot").className="dot"; el("camTxt").textContent="camera off";
+  LAST=null; G.clean=null; Orb.set("idle"); Orb.pull(0);
+  setPhase("idle","Camera is off.");
+}
+
+// The one command a publish response cannot carry, because a camera that is off is not publishing.
+// Slow on purpose: this is the idle path, and "on" is not a keystroke-latency operation.
+// Polled whenever the page is NOT publishing — which includes a camera that is on for gestures
+// but not streaming, because "turn it on" has to reach that state too. A second is short enough
+// that the button feels like it did something, and this request is 1ms of server time.
+setInterval(async () => {
+  if(!SESSION || Watch.isOn()) return;        // while publishing, commands ride back on the frames
+  try{
+    const {ok,d} = await api("/ace/watch/command");
+    if(ok && d && d.camera) applyCommand(d.camera);
+  }catch(e){}
+}, 1000);
+
+/* ============================ the calls ============================ */
+function logEvt(html,cls){
+  const box=el("log");
+  if(box.firstElementChild && box.firstElementChild.textContent==="Nothing yet.") box.innerHTML="";
+  const d=document.createElement("div");
+  d.className="evt"+(cls?" "+cls:"");
+  d.innerHTML=`<span class="t mono">${new Date().toLocaleTimeString()}</span>${html}`;
+  box.prepend(d);
+  while(box.children.length>9) box.lastElementChild.remove();
+}
+
+let busy=false;
+async function doGrab(world, fromCleanFrame){
+  if(busy) return; busy=true;
+  const topic=el("topic").value.trim();
+  if(!topic){
+    logEvt("Type what you want to hand over first.","no");
+    setPhase("ready","Type a topic in the panel, then pinch and pull.");
+    G.fired=false; busy=false; Orb.pull(0); return;
+  }
+  setPhase("lifting","Packing what your agent knows…");
+  try{
+    const {ok,d}=await api("/ace/handoff/grab",{topic,landmarks:triples(world)});
+    if(ok&&d.ok){
+      G.carrying=true; Orb.lift();
+      const s=d.capsule||{};
+      banner("Lifted", `${s.sections||0} pieces on "${s.topic||topic}" — carry it to the other laptop`);
+      el("carrying").textContent=`${s.sections||0} pieces · ${esc(s.topic||topic)}`;
+      const kinds=Object.entries(s.by_kind||{}).map(([k,v])=>`${v} ${k}`).join(", ");
+      logEvt(`<b>Lifted.</b> ${s.sections||0} pieces${kinds?" ("+esc(kinds)+")":""} on <b>${esc(s.topic||topic)}</b>. Recognised as <b>${esc(d.palm?.subject||"?")}</b> at distance ${f2(d.palm?.distance)}. Now open your palm on the other laptop.`,"ok");
+      setPhase("carrying","Walk to the other laptop, then open your palm.");
+    }else{
+      const why=d.error||("HTTP "+d.status);
+      logEvt(`<b>Could not lift it.</b> ${esc(why)}` + (fromCleanFrame ? ""
+        : ` <i>Identified from the pinching frame — hold an open palm to the camera for a second, then pinch again; that is the pose you enrolled in and it scores much better.</i>`),"no");
+      setPhase("ready",why);
+      Orb.pull(0); Orb.set("idle"); G.fired=false;
+    }
+  }catch(e){ logEvt(`<b>Could not lift it.</b> ${esc(e.message)}`,"no"); }
+  busy=false;
+}
+
+async function doRelease(world){
+  if(busy) return; busy=true;
+  try{
+    const {ok,d}=await api("/ace/handoff/release",{landmarks:triples(world)});
+    if(ok&&d.ok){
+      const s=d.capsule||{}, a=d.applied||{};
+      G.carrying=false; Orb.receive(a.added||s.sections||4);
+      el("carrying").textContent="nothing";
+      banner("Memory received", `${a.added||0} pieces on "${d.topic||s.topic||""}" from ${s.owner||d.from||"another agent"}`, 5200);
+      logEvt(`<b>Delivered.</b> ${a.added||0} pieces on <b>${esc(d.topic||s.topic||"")}</b> from <b>${esc(s.owner||d.from||"")}</b> landed in your agent — as handed-over knowledge, attributed to them.`,"ok");
+      setPhase("received","Your agent can use it now. Ask it about this topic.");
+      el("carrying").textContent="nothing";
+    }else{
+      const why=d.error||("HTTP "+d.status);
+      // "not carrying anything" is the ordinary case on a machine nobody handed to —
+      // reported quietly rather than as a failure, because an open palm is a resting pose.
+      const quiet=/not carrying/i.test(why);
+      logEvt(quiet?`Nothing on this hand yet.`:`<b>Not delivered.</b> ${esc(why)}`, quiet?"":"no");
+      setPhase(quiet?"listening":"ready",why);
+    }
+  }catch(e){ logEvt(`<b>Not delivered.</b> ${esc(e.message)}`,"no"); }
+  busy=false;
+}
+
+/* ============================ tutorial ============================
+   A drawn walkthrough rather than a screen recording: it can be replayed at any time, it never
+   goes stale when the UI changes, and MediaRecorder turns the same animation into a real video
+   file for anyone who wants to send it round. */
+const Tut = (() => {
+  const cv=el("tutc"), c=cv.getContext("2d");
+  const W=cv.width, H=cv.height;
+  let t=0, playing=false, raf=0, rec=null, chunks=[];
+
+  const SCENES=[
+    {at:0.00, title:"Two gestures", body:"Your hand carries knowledge between agents."},
+    {at:0.12, title:"1 · Pinch", body:"Touch thumb to index finger. The orb tightens."},
+    {at:0.34, title:"1 · Pull", body:"Draw your hand back. The capsule lifts out."},
+    {at:0.56, title:"Walk over", body:"The capsule waits on the server for 3 minutes."},
+    {at:0.70, title:"2 · Open palm", body:"Flat to the lens on the other laptop. Hold."},
+    {at:0.88, title:"Delivered", body:"It lands in that agent, attributed to you."}
+  ];
+
+  // a schematic hand, posed by two parameters: pinch (0 open, 1 closed) and depth (pull back)
+  function hand(cx,cy,scale,pinch,spread){
+    const L=(a,b)=>{c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();};
+    c.save(); c.translate(cx,cy); c.scale(scale,scale);
+    c.lineWidth=7; c.lineCap="round"; c.strokeStyle="rgba(216,180,254,.95)";
+    const wrist=[0,90];
+    const knuck=[[-38,0],[-13,-6],[12,-4],[36,4]];
+    // index curls towards the thumb as pinch grows
+    const tipY=-70+pinch*52, tipX=-14+pinch*16;
+    const tips=[[tipX,tipY],[10,-86+pinch*8],[34,-74+pinch*8],[56,-56+pinch*8]];
+    const sp=spread;
+    for(let i=0;i<4;i++){
+      const k=[knuck[i][0]*sp,knuck[i][1]], tp=[tips[i][0]*sp,tips[i][1]];
+      L(wrist,k); L(k,[ (k[0]+tp[0])/2, (k[1]+tp[1])/2 ]); L([ (k[0]+tp[0])/2,(k[1]+tp[1])/2 ],tp);
+      c.beginPath(); c.arc(tp[0],tp[1],6,0,7); c.fillStyle="#f4f0fd"; c.fill();
+    }
+    // thumb reaches in as pinch grows
+    const th=[-62+pinch*44, 34-pinch*70];
+    L(wrist,[-58,44]); L([-58,44],th);
+    c.beginPath(); c.arc(th[0],th[1],6,0,7); c.fillStyle="#f4f0fd"; c.fill();
+    c.restore();
+  }
+
+  function orb(cx,cy,R,tense,hollow){
+    const g=c.createRadialGradient(cx,cy,R*.15,cx,cy,R*2.2);
+    g.addColorStop(0,`rgba(168,85,247,${.30+tense*.3})`); g.addColorStop(1,"rgba(0,0,0,0)");
+    c.fillStyle=g; c.fillRect(cx-R*2.4,cy-R*2.4,R*4.8,R*4.8);
+    for(let i=0;i<150;i++){
+      const a=i*2.399, r=Math.sqrt(i/150)*R*(1-tense*.16);
+      const x=cx+Math.cos(a+t*1.4)*r, y=cy+Math.sin(a+t*1.4)*r*.62;
+      c.beginPath(); c.arc(x,y,1.9,0,7);
+      c.fillStyle=`hsla(${272+ (r/R)*30} 92% 70% / ${(1-hollow*.55)*(0.35+0.65*(1-r/R))})`;
+      c.fill();
+    }
+  }
+
+  function frame(){
+    const p=(t%9)/9;                             // a 9-second loop
+    c.fillStyle="#06050c"; c.fillRect(0,0,W,H);
+    // vignette
+    const vg=c.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*1.1);
+    vg.addColorStop(0,"rgba(124,92,255,.10)"); vg.addColorStop(1,"rgba(0,0,0,0)");
+    c.fillStyle=vg; c.fillRect(0,0,W,H);
+
+    let scene=SCENES[0];
+    for(const s of SCENES) if(p>=s.at) scene=s;
+
+    // stage: the orb on the left, the hand on the right
+    const phase = p<0.12 ? "intro" : p<0.34 ? "pinch" : p<0.56 ? "pull" : p<0.70 ? "walk" : p<0.88 ? "open" : "done";
+    let pinch=0, spread=1, hx=W*0.66, scale=1.5, tense=0, hollow=0, capsule=null;
+
+    if(phase==="intro"){ pinch=0; }
+    if(phase==="pinch"){ const k=(p-0.12)/0.22; pinch=Math.min(1,k*1.6); tense=pinch*0.5; }
+    if(phase==="pull"){ const k=(p-0.34)/0.22; pinch=1; tense=0.5+k*0.5;
+      hx=W*0.66+k*W*0.16; scale=1.5-k*0.35; if(k>0.55){ hollow=(k-0.55)/0.45; capsule={x:hx,y:H*0.52,k:(k-0.55)/0.45}; } }
+    if(phase==="walk"){ const k=(p-0.56)/0.14; pinch=1; hollow=1; scale=1.15;
+      hx=W*0.82-k*W*0.02; capsule={x:hx,y:H*0.52,k:1}; }
+    if(phase==="open"){ const k=(p-0.70)/0.18; pinch=Math.max(0,1-k*2.2); spread=1+Math.min(k*2.2,1)*0.22;
+      hollow=1-k*0.6; scale=1.25; hx=W*0.7; capsule={x:hx,y:H*0.52,k:Math.max(0,1-k*1.6)}; }
+    if(phase==="done"){ pinch=0; spread=1.22; hollow=0; scale=1.3; hx=W*0.7; }
+
+    orb(W*0.28,H*0.52,H*0.20,tense,hollow);
+    if(capsule&&capsule.k>0){
+      for(let i=0;i<22;i++){
+        const a=i*0.9+t*2.2, r=26+Math.sin(t*2+i)*9;
+        c.beginPath(); c.arc(capsule.x+Math.cos(a)*r*1.2, capsule.y+Math.sin(a)*r*0.8, 2.6,0,7);
+        c.fillStyle=`hsla(295 95% 74% / ${0.9*capsule.k})`; c.fill();
+      }
+      c.beginPath(); c.arc(capsule.x,capsule.y,9*capsule.k+3,0,7);
+      c.fillStyle=`rgba(244,240,253,${.95*capsule.k})`; c.fill();
+      c.beginPath(); c.moveTo(W*0.28,H*0.52);
+      c.quadraticCurveTo((W*0.28+capsule.x)/2,H*0.36,capsule.x,capsule.y);
+      c.strokeStyle=`rgba(168,85,247,${.30*capsule.k})`; c.lineWidth=3; c.stroke();
+    }
+    hand(hx,H*0.46,scale,pinch,spread);
+
+    // two laptops, to make it obvious this crosses machines
+    const lap=(x,y,w,label,lit)=>{
+      c.strokeStyle=lit?"rgba(168,85,247,.9)":"rgba(255,255,255,.18)"; c.lineWidth=3;
+      c.beginPath(); c.roundRect(x,y,w,w*0.62,8); c.stroke();
+      c.beginPath(); c.moveTo(x-w*0.1,y+w*0.68); c.lineTo(x+w*1.1,y+w*0.68); c.stroke();
+      c.fillStyle=lit?"rgba(244,240,253,.95)":"rgba(139,130,160,.9)";
+      c.font="600 20px 'Plus Jakarta Sans',sans-serif"; c.textAlign="center";
+      c.fillText(label,x+w/2,y+w*0.86);
+    };
+    lap(W*0.10,H*0.78,120,"your laptop", phase==="intro"||phase==="pinch"||phase==="pull");
+    lap(W*0.78,H*0.78,120,"their laptop", phase==="open"||phase==="done");
+
+    // caption
+    c.textAlign="left";
+    c.fillStyle="#f4f0fd"; c.font="800 44px 'Plus Jakarta Sans',sans-serif";
+    c.fillText(scene.title, 64, 92);
+    c.fillStyle="rgba(182,173,207,.95)"; c.font="400 24px 'Plus Jakarta Sans',sans-serif";
+    c.fillText(scene.body, 64, 132);
+
+    // progress
+    c.fillStyle="rgba(255,255,255,.10)"; c.fillRect(64,H-46,W-128,5);
+    c.fillStyle="#a855f7"; c.fillRect(64,H-46,(W-128)*p,5);
+  }
+
+  function loop(){ if(!playing) return; t+=1/60; frame(); raf=requestAnimationFrame(loop); }
+  frame();
+
+  return {
+    open(){ el("tut").classList.add("open"); if(!playing){ playing=true; loop(); } },
+    close(){ el("tut").classList.remove("open"); playing=false; cancelAnimationFrame(raf); },
+    toggle(){ playing=!playing; if(playing) loop(); el("tutPlay").textContent=playing?"Pause":"Play"; },
+    async record(){
+      if(rec){ rec.stop(); return; }
+      if(!window.MediaRecorder || !cv.captureStream){ el("tutNote").textContent="This browser can't record canvas video — use Play instead."; return; }
+      chunks=[]; t=0; playing=true; loop();
+      const stream=cv.captureStream(30);
+      const types=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+      const mime=types.find(m=>MediaRecorder.isTypeSupported(m));
+      rec=new MediaRecorder(stream, mime?{mimeType:mime}:undefined);
+      rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+      rec.onstop=()=>{
+        const blob=new Blob(chunks,{type:"video/webm"});
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(blob); a.download="jarvis-handoff-tutorial.webm"; a.click();
+        el("tutNote").textContent=`Saved (${Math.round(blob.size/1024)} KB).`;
+        el("tutRec").textContent="Record to video"; rec=null;
+      };
+      rec.start();
+      el("tutRec").textContent="Stop recording";
+      el("tutNote").textContent="Recording one full loop (9s)…";
+      setTimeout(()=>{ if(rec) rec.stop(); }, 9200);
+    }
+  };
+})();
+el("tutBtn").onclick=()=>Tut.open();
+el("tutClose").onclick=()=>Tut.close();
+el("tutPlay").onclick=()=>Tut.toggle();
+el("tutRec").onclick=()=>Tut.record();
+addEventListener("keydown",e=>{ if(e.key==="Escape") Tut.close(); });
+
+/* ============================ boot ============================ */
+async function boot(){
+  if(!SESSION){ showGate(); return; }
+  const me=await api("/ace/me").catch(()=>({ok:false}));
+  if(!me.ok){ showGate(); return; }
+  showApp();
+  el("meTxt").textContent=(me.d&&(me.d.name||me.d.email))||SESSION.name||"signed in";
+  // Said plainly and up front, because "who can see this" should not be something you have to
+  // infer from your own role.
+  Watch.setAdmin(!!(me.d && me.d.role === "admin"));
+  el("whoAgent").textContent=(me.d&&(me.d.git_name||me.d.name))||SESSION.name||"—";
+  const r=await api("/ace/palm/enrolments").catch(()=>({ok:false}));
+  if(r.ok&&r.d){
+    CFG.ttl=r.d.ttl_seconds||180;
+    el("ttlTxt").textContent=Math.round(CFG.ttl/60)+" minutes";
+    if(!(r.d.enrolments||[]).length)
+      logEvt(`No hands enrolled yet — <a class="plain" href="/palm">enrol yours at /palm</a> first, or the gestures have nobody to recognise.`,"no");
+  }
+  // if a capsule is already waiting for this hand, say so up front
+  const fl=await api("/ace/handoff/in-flight").catch(()=>({ok:false}));
+  if(fl.ok&&fl.d&&(fl.d.in_flight||[]).length)
+    logEvt(`<b>${fl.d.in_flight.length}</b> capsule(s) in flight right now. Open your palm to collect.`);
+}
+boot();
+</script>
+<div class="mono" style="position:fixed;right:10px;bottom:8px;z-index:50;font-size:10px;color:rgba(139,130,160,.55);pointer-events:none">build __BUILD__</div>
+</body>
+</html>
