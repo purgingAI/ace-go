@@ -1,0 +1,36 @@
+# ACE 2.0 (Go + ArcadeDB) on :8091. Python ACE still on :8090 for rollback.
+# AMP payments added 2026-09-29: /pay monitor api, /wallet payee, /flow observer.
+(amp_payments) {
+	redir /wallet /wallet/ 308
+	redir /flow /flow/ 308
+	redir /glass /glass/ 308
+	handle_path /pay/* {
+		reverse_proxy 127.0.0.1:8300
+	}
+	handle_path /wallet/* {
+		reverse_proxy 127.0.0.1:8100
+	}
+	handle_path /flow/* {
+		reverse_proxy 127.0.0.1:8200
+	}
+	# Jarvis runs on the laptop - it needs the mic and the signing key - and
+	# reaches here over an SSH reverse tunnel on :8099. No tunnel, no page.
+	handle_path /glass/* {
+		reverse_proxy 127.0.0.1:8099 {
+			flush_interval -1
+		}
+	}
+}
+
+ace.example.com {
+	import amp_payments
+	handle {
+		reverse_proxy 127.0.0.1:8091
+	}
+}
+http://YOUR_SERVER_IP {
+	import amp_payments
+	handle {
+		reverse_proxy 127.0.0.1:8091
+	}
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=ACE 2.0 Go backend (ArcadeDB)
+After=network.target arcadedb.service
+Wants=arcadedb.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu
+EnvironmentFile=-/home/ubuntu/.ace-go.env
+ExecStart=/home/ubuntu/ace-server -backend arcade -addr 127.0.0.1:8091 -src /home/ubuntu/teamlens.db -arcade-pass ${ARCADEDB_ROOT_PASSWORD} -poll 30m -data /home/ubuntu/ace-data
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

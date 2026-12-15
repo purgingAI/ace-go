@@ -1,0 +1,17 @@
+[Unit]
+Description=ArcadeDB server for ACE
+After=network.target
+
+[Service]
+EnvironmentFile=/home/ubuntu/.ace-go.env
+Type=simple
+WorkingDirectory=/home/ubuntu/arcadedb-26.9.1
+User=ubuntu
+Environment=ARCADEDB_OPTS_MEMORY=-Xms128M -Xmx1G
+Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+ExecStart=/home/ubuntu/arcadedb-26.9.1/bin/server.sh -Darcadedb.server.rootPassword=${ARCADEDB_ROOT_PASSWORD} -Darcadedb.server.httpIncomingHost=127.0.0.1
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
